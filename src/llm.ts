@@ -41,8 +41,40 @@ export async function withBackups<T>(models: string[], call: (model: string) => 
   }
 }
 
-const SILENCE_MS = 45_000;
+const SILENCE_MS = 90_000; // some models send nothing while they think
 const TOTAL_MS = 6 * 60_000;
+
+/**
+ * Joins streamed pieces into one reply. The library's own helper rejects Gemini, which sends whole
+ * tool calls without an index. Unknown fields are kept, because Gemini needs its own sent back.
+ */
+async function assemble(stream: AsyncIterable<OpenAI.Chat.ChatCompletionChunk>, onPiece: () => void): Promise<OpenAI.Chat.ChatCompletion> {
+  const message: Record<string, any> = { role: "assistant", content: null };
+  const calls: Record<string, any>[] = [];
+  let finish: string | null = null, model = "", usage: unknown;
+  for await (const piece of stream) {
+    onPiece();
+    model = piece.model || model;
+    usage = piece.usage ?? usage;
+    const choice = piece.choices?.[0];
+    if (!choice) continue;
+    finish = choice.finish_reason ?? finish;
+    const { content, refusal, tool_calls, role: _role, ...extra } = choice.delta ?? {};
+    Object.assign(message, extra);
+    if (content) message.content = (message.content ?? "") + content;
+    if (refusal) message.refusal = (message.refusal ?? "") + refusal;
+    for (const { index, function: fn, ...rest } of tool_calls ?? []) {
+      const at = (index as number | undefined) ?? (rest.id || fn?.name ? calls.length : calls.length - 1);
+      const call = (calls[at] ??= { type: "function", function: { name: "", arguments: "" } });
+      for (const [k, v] of Object.entries(rest)) if (v) call[k] = v;
+      if (fn?.name) call.function.name = fn.name;
+      call.function.arguments += fn?.arguments ?? "";
+    }
+  }
+  if (!finish) throw new OpenAI.APIConnectionError({ message: "The reply was cut off" });
+  if (calls.length) message.tool_calls = calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${i}` }));
+  return { model, usage, choices: [{ index: 0, finish_reason: finish, message }] } as unknown as OpenAI.Chat.ChatCompletion;
+}
 
 /** Streams the reply, so a slow answer is left to finish and only a silent one is given up on. */
 export async function complete(client: OpenAI, params: Params, silenceMs = SILENCE_MS): Promise<OpenAI.Chat.ChatCompletion> {
@@ -50,9 +82,10 @@ export async function complete(client: OpenAI, params: Params, silenceMs = SILEN
   let silence = setTimeout(() => stop.abort(), silenceMs);
   const total = setTimeout(() => stop.abort(), TOTAL_MS);
   try {
-    const stream = client.chat.completions.stream({ ...params, stream: true, stream_options: { include_usage: true } }, { signal: stop.signal });
-    stream.on("chunk", () => { clearTimeout(silence); silence = setTimeout(() => stop.abort(), silenceMs); });
-    return await stream.finalChatCompletion();
+    const stream = await client.chat.completions.create({ ...params, stream: true, stream_options: { include_usage: true } }, { signal: stop.signal });
+    const reply = await assemble(stream, () => { clearTimeout(silence); silence = setTimeout(() => stop.abort(), silenceMs); });
+    if (stop.signal.aborted) throw new Error("aborted"); // an aborted stream can end without an error
+    return reply;
   } catch (e) {
     if (stop.signal.aborted) throw new OpenAI.APIConnectionTimeoutError({ message: "No answer in time" });
     throw e;

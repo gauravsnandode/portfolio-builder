@@ -131,8 +131,10 @@ test("a busy model hands over to the backup, and a bad key is not retried", asyn
 test("a slow reply is left to finish and a silent one is given up on", async () => {
   const chunk = (delta: object, finish_reason: string | null = null) => `data: ${JSON.stringify({ id: "1", object: "chat.completion.chunk", created: 1, model: "m", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
   const tool = { index: 0, id: "t0", type: "function", function: { name: "web_search", arguments: '{"query":' }, extra_content: { signature: "keep me" } };
-  const parts = [chunk({ role: "assistant", tool_calls: [tool] }), chunk({ tool_calls: [{ index: 0, function: { arguments: '"x"}' } }] }), chunk({}, "tool_calls"), "data: [DONE]\n\n"];
-  const server = (stall: boolean) => new OpenAI({ apiKey: "k", baseURL: "http://test", maxRetries: 0, fetch: async (_url, init) => new Response(new ReadableStream({
+  const openai = [chunk({ role: "assistant", tool_calls: [tool] }), chunk({ tool_calls: [{ index: 0, function: { arguments: '"x"}' } }] }), chunk({}, "tool_calls"), "data: [DONE]\n\n"];
+  const whole = (id: string, q: string) => ({ id, type: "function", function: { name: "web_search", arguments: JSON.stringify({ query: q }) }, extra_content: { signature: id } });
+  const gemini = [chunk({ role: "assistant", tool_calls: [whole("a", "1")] }), chunk({ tool_calls: [whole("b", "2")] }, "tool_calls")];
+  const server = (stall: boolean, parts = openai) => new OpenAI({ apiKey: "k", baseURL: "http://test", maxRetries: 0, fetch: async (_url, init) => new Response(new ReadableStream({
     async start(c) {
       init?.signal?.addEventListener("abort", () => c.error(new DOMException("aborted", "AbortError")));
       for (const p of stall ? parts.slice(0, 1) : parts) { await new Promise((r) => setTimeout(r, 40)); c.enqueue(new TextEncoder().encode(p)); }
@@ -144,4 +146,7 @@ test("a slow reply is left to finish and a silent one is given up on", async () 
   assert.equal(call.function.arguments, '{"query":"x"}');
   assert.equal(call.extra_content?.signature, "keep me", "Gemini needs this sent back");
   await assert.rejects(complete(server(true), params, 100), OpenAI.APIConnectionTimeoutError);
+  const both = (await complete(server(false, gemini), params, 100)).choices[0]!.message.tool_calls as any[];
+  assert.deepEqual(both.map((c) => [c.id, c.function.arguments, c.extra_content.signature]), [["a", '{"query":"1"}', "a"], ["b", '{"query":"2"}', "b"]]);
+  await assert.rejects(complete(server(false, openai.slice(0, 1)), params, 100), /cut off/);
 });
