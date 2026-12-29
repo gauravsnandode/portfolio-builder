@@ -22,4 +22,5 @@ env:
 secrets:
   - LLM_API_KEY
   - TAVILY_API_KEY
-  - ACCESS_PASSWORD   # asked for before the builder opens
+  - POTATO_CLIENT_ID       # Potato client with callback https://portfolio-builder.coditas.net/auth/callback
+  - POTATO_CLIENT_SECRET

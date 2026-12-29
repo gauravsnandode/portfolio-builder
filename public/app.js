@@ -22,6 +22,7 @@ async function api(path, method = "GET", body) {
     // Reads time out so that one stuck request cannot freeze the progress screen; load() tries again.
     res = await fetch(`/api/${path}`, { method, ...(method === "GET" && { signal: AbortSignal.timeout(10_000) }), ...(body !== undefined && { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
   } catch { throw new Error("We can't reach the server. Check your connection and try again."); }
+  if (res.status === 401 && method === "GET") { location.assign("/auth/login"); return new Promise(() => {}); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error ?? "Something went wrong. Please try again."), { status: res.status });
   return data;
@@ -254,5 +255,11 @@ async function load(id) {
 const route = () => { const id = location.hash.slice(1); if (id) load(id); else { current = ""; askWho(); } };
 addEventListener("hashchange", route);
 addEventListener("popstate", () => { if (!location.hash) route(); });
-api("config").then((c) => { document.getElementById("demo").hidden = !c.demo; }).catch(() => {});
+api("config").then((c) => {
+  document.getElementById("demo").hidden = !c.demo;
+  if (!c.user) return;
+  const who = document.getElementById("who");
+  who.hidden = false;
+  who.append(c.user, el("button", { className: "link", onclick: async () => { await fetch("/auth/logout", { method: "POST" }); document.body.replaceChildren(el("p", { className: "step" }, "You are signed out. ", el("a", { href: "/auth/login" }, "Sign in again"))); } }, "Sign out"));
+}).catch(() => {});
 route();

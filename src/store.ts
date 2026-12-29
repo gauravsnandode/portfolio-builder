@@ -5,6 +5,8 @@ import type { Candidate, Input, Profile } from "./schema.ts";
 
 export interface Project {
   id: string;
+  /** Email of the person who made it; empty when sign-in is off. */
+  owner?: string;
   status: "searching" | "choosing" | "building" | "ready" | "failed";
   input: Input;
   steps: string[];

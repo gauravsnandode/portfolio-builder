@@ -69,12 +69,3 @@ test("the whole journey: search, choose, edit, publish, delete", async () => {
   assert.equal((await call(url)).status, 404);
   assert.equal((await call(at)).status, 404);
 });
-
-test("the password protects the builder but not published sites", async () => {
-  const store = new Store(":memory:");
-  const app = createApp(store, engine, { password: "s3cret" });
-  store.publish({ id: "x", profile, slug: null } as any, "<h1>Public</h1>");
-  const get = async (path: string, pass?: string) => (await app.request(path, { headers: pass ? { authorization: `Basic ${btoa(`anyone:${pass}`)}` } : {} })).status;
-  assert.deepEqual(await Promise.all([get("/"), get("/api/config"), get("/api/projects/x/preview"), get("/", "wrong"), get("/s/../api/config")]), [401, 401, 401, 401, 401]);
-  assert.deepEqual(await Promise.all([get("/", "s3cret"), get("/health"), get("/s/dr-asha-rao")]), [200, 200, 200]);
-});

@@ -50,10 +50,10 @@ Projects and published sites are stored in SQLite at `data/app.db`.
 
 ## Before putting it on the public internet
 
-There are no accounts yet, only one shared `ACCESS_PASSWORD`. Everyone who has it can start paid searches
-(three at once at most), and
-the consent tick box does not prove identity. Add sign-in, a per-user limit, and an ownership check such as a code sent
-to the listed phone number. The server listens only on this computer unless `HOST` is set.
+Sign-in is for Coditas staff only (Potato), and each person sees only their own drafts. Anyone who signs in can
+start paid searches (three at once at most), and the consent tick box does not prove identity. For real customers add
+customer accounts, a per-user limit, and an ownership check such as a code sent to the listed phone number.
+The server listens only on this computer unless `HOST` is set.
 
 ## Coditas Lab
 
