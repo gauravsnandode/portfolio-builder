@@ -1,4 +1,15 @@
+import { guess, PALETTES, tiles } from "./tiles.js";
+
 const app = document.getElementById("app");
+
+/** Fills a box with tiles for this name and trade, in the trade's colours. Every trade at once until we know it. */
+function patch(box, { name = "", profession = "", category = guess(profession), count, columns, accent, letter }) {
+  const { accent: own, spark, tint } = PALETTES[category] ?? { accent: "#e2401f", spark: "#ffffff", tint: "#cfdcff" };
+  for (const [k, v] of Object.entries({ accent: accent ?? own, spark, tint })) box.style.setProperty(`--${k}`, v);
+  box.querySelectorAll(":scope > .tile").forEach((t) => t.remove());
+  box.insertAdjacentHTML("afterbegin", tiles({ name, category, profession, count, columns, letter }).join(""));
+  return box;
+}
 
 /** Small element builder. Text is always set as text, never as HTML. */
 function el(tag, props = {}, ...children) {
@@ -50,22 +61,30 @@ function askWho(input = {}, message = "") {
   el("p", { className: "sentence" },
     el("label", {}, "I'm ", field("name", "Your name or business name", "your name", true)), " ",
     el("label", {}, "and I work as a ", field("domain", "What you do (optional)", "dentist, trainer…")), " ",
-    el("label", {}, "in ", field("place", "Your city or area (optional)", "city or area")), "."),
+    el("label", {}, "in ", field("place", "Your city or area (optional)", "city or area"))),
   el("p", { className: "hint" }, "Only your name is needed. Your work and city help us tell you apart from people who share it."),
   el("details", { open: Boolean(input.links?.length) }, el("summary", {}, "Add your own links (optional, makes the result much better)"),
     el("label", { className: "field", htmlFor: "links" }, el("span", {}, "Instagram, Facebook, Google Maps, Practo or your old website, one per line"), links)),
   el("div", { className: "row" }, button), error);
-  const help = el("section", { className: "help" }, el("h2", {}, "See how it works"),
-    el("p", { className: "hint" }, "A one-minute video with captions and no sound. The person in it is made up."),
-    el("video", { src: "/help/how-it-works.mp4", poster: "/help/how-it-works.jpg", controls: true, preload: "none", playsInline: true, "aria-label": "Video: type your name, pick your match, check the website, then publish" }));
-  // People coming back to fix something need the form first, not the video.
-  const again = Boolean(message || input.name);
-  show(el("section", { className: "step" },
-    again ? "" : help,
-    el("h1", {}, "Tell us your name. We'll build your website."),
-    el("p", { className: "lead" }, "We look up what is already public about your work, write a website from it, and show you everything before it goes live."),
-    form,
-    again ? help : ""));
+  const video = el("div", { className: "video" }, el("video", { src: "/help/how-it-works.mp4?v=2", poster: "/help/how-it-works.jpg?v=2", controls: true, preload: "none", playsInline: true, "aria-label": "Video: type your name, pick your match, check the website, then publish" }));
+  // The patchwork around the video follows what is typed, like the finished website will.
+  const quilt = el("div", { className: "quilt" }, video);
+  let drawn = "", timer;
+  const draw = () => {
+    const f = new FormData(form), name = f.get("name"), profession = f.get("domain");
+    if (`${name}|${profession}` === drawn) return;
+    drawn = `${name}|${profession}`;
+    patch(quilt, { name, profession, count: 10, columns: 5 });
+  };
+  form.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(draw, 180); });
+  drawn = null; draw();
+  // People coming back to fix something need the form first on a phone, not the video.
+  show(el("section", { className: `home${message || input.name ? " again" : ""}` },
+    el("div", { className: "ask" },
+      el("h1", {}, "Tell us your name. We'll build your website."),
+      el("p", { className: "lead" }, "We look up what is already public about your work, write a website from it, and show you everything before it goes live."),
+      form),
+    el("div", { className: "watch" }, quilt, el("p", { className: "hint" }, "Watch how it works: one minute, captions, no sound. The person in it is made up."))));
 }
 
 // ---------- 2. Waiting ----------
@@ -74,9 +93,10 @@ function waiting(p) {
   const list = el("ol", { className: "steps", "aria-live": "polite" }, (p.steps.length ? p.steps : ["Getting started"]).slice(-8).map((s) => el("li", {}, s)));
   const old = app.querySelector("[data-wait]");
   if (old?.dataset.wait === p.status) return old.querySelector(".steps").replaceWith(list);
-  show(el("section", { className: "step", "data-wait": p.status },
-    el("h1", {}, title),
-    el("p", { className: "lead" }, "This usually takes a few minutes. You can close this page and come back to the same address."), list));
+  show(el("section", { className: "waiting", "data-wait": p.status },
+    el("div", {}, el("h1", {}, title),
+      el("p", { className: "lead" }, "This usually takes a few minutes. You can close this page and come back to the same address."), list),
+    patch(el("div", { className: "quilt working" }), { name: p.input.name, profession: p.input.domain, count: 20, columns: 5 })));
 }
 
 // ---------- 3. Is this you ----------
@@ -92,6 +112,7 @@ function choose(p) {
     el("h1", {}, found ? "Which one is you?" : "We couldn't find you online"),
     el("p", { className: "lead" }, found ? "We only use information about the one you pick." : "That's fine. Add more detail and search again, or start with a simple page you fill in yourself."),
     found && el("div", { className: "matches" }, p.candidates.map((c, i) => el("div", { className: "match" },
+      patch(el("div", { className: "strip" }), { name: c.name + c.place, profession: c.profession, count: 4, columns: 2, letter: false }),
       el("div", {}, el("h2", {}, c.name), el("p", {}, [c.profession, c.place].filter(Boolean).join(", ")), el("p", { className: "hint" }, c.summary),
         c.links.filter(safe).slice(0, 4).map((l) => outLink(l, host(l)))),
       el("button", { className: "go", onclick: () => pick(i) }, "This is me")))),
@@ -174,14 +195,15 @@ function edit(p) {
   const agree = el("input", { type: "checkbox" });
   const result = el("div", { "aria-live": "polite" });
   const publishing = el("p", { className: "error", role: "alert" });
-  const live = (url) => result.replaceChildren(el("p", {}, "Your website is live: ", outLink(url, decodeURI(new URL(url, location).href))),
+  const live = (url) => result.replaceChildren(patch(el("div", { className: "banner" }), { name: d.displayName, category: d.category, profession: d.profession, accent: d.accent, count: 6, columns: 6 }), el("p", { className: "online" }, "Your website is live: ", outLink(url, decodeURI(new URL(url, location).href))),
     el("button", { className: "link", onclick: async () => { try { await api(`projects/${p.id}/unpublish`, "POST", {}); result.replaceChildren(); } catch (e) { publishing.textContent = e.message; } } }, "Take it offline"));
   if (p.slug) live(`/s/${encodeURIComponent(p.slug)}`);
 
   const attempt = (work) => async () => { publishing.textContent = ""; try { await save(); await work(); } catch (e) { publishing.textContent = e.message; } };
   const panel = el("div", { className: "panel" },
     el("h1", {}, "Check your website"),
-    el("p", { className: "lead" }, "Change anything you like. The preview updates as you type."), status,
+    el("p", { className: "lead" }, "Change anything you like. The preview updates as you type."),
+    el("div", { className: "save" }, status, el("button", { className: "link", onclick: () => panel.querySelector(".publish").scrollIntoView({ behavior: "smooth" }) }, "Go to publish")),
     d.gaps.length > 0 && el("section", {}, el("h2", {}, "Ways to make it better"), el("ul", { className: "tips" }, d.gaps.map((g) => el("li", {}, g)))),
     el("section", {}, el("h2", {}, "Main text"),
       input("Name", d, "displayName", { max: 120 }), input("What you do", d, "profession", { max: 120 }), input("Headline", d, "headline", { long: true }), about, input("Main button", d, "ctaLabel", { max: 40 })),
@@ -203,8 +225,8 @@ function edit(p) {
     list("Links", d.links, (l) => [input("Label", l, "label", { max: 80 }), input("Address", l, "url", { max: 2000 })], { add: "Add a link", blank: { label: "", url: "https://" } }),
     photos,
     el("section", {}, el("h2", {}, "Look"),
-      el("div", { className: "looks" }, Object.entries(LOOKS).map(([k, v]) => el("label", {}, el("input", { type: "radio", name: "look", checked: d.look === k, onchange: () => { d.look = k; changed(); } }), v))),
-      el("label", { className: "field" }, el("span", {}, "Colour"), el("input", { type: "color", value: d.accent, oninput: (e) => { d.accent = e.target.value; changed(); } }))),
+      el("div", { className: "looks" }, Object.entries(LOOKS).map(([k, v]) => el("label", {}, el("input", { type: "radio", name: "look", checked: d.look === k, onchange: () => { d.look = k; changed(); } }), patch(el("div", { className: `mini ${k}` }), { name: d.displayName, category: d.category, profession: d.profession, accent: d.accent, count: 4, columns: 4 }), v))),
+      el("label", { className: "field" }, el("span", {}, "Colour"), el("input", { type: "color", value: d.accent, oninput: (e) => { d.accent = e.target.value; panel.querySelectorAll(".mini").forEach((m) => m.style.setProperty("--accent", d.accent)); changed(); } }))),
     el("div", { className: "publish" }, el("h2", {}, "Ready?"),
       el("label", { className: "check field" }, agree, "This is my business, or I have permission to publish this."),
       el("div", { className: "row" },
@@ -266,7 +288,6 @@ api("config").then((c) => {
   document.getElementById("demo").hidden = !c.demo;
   if (!c.user) return;
   const who = document.getElementById("who");
-  who.hidden = false;
-  who.append(c.user, el("button", { className: "link", onclick: async () => { await fetch("/auth/logout", { method: "POST" }); document.body.replaceChildren(el("p", { className: "step" }, "You are signed out. ", el("a", { href: "/auth/login" }, "Sign in again"))); } }, "Sign out"));
+  who.lastElementChild.append(c.user, el("button", { className: "link", onclick: async () => { await fetch("/auth/logout", { method: "POST" }); document.body.replaceChildren(el("p", { className: "step" }, "You are signed out. ", el("a", { href: "/auth/login" }, "Sign in again"))); } }, "Sign out"));
 }).catch(() => {});
 route();

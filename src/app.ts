@@ -72,11 +72,11 @@ export function createApp(store: Store, engine: Engine, { demo = false, auth }: 
     if (!c.res.headers.has("content-security-policy")) c.header("content-security-policy", APP_CSP);
   });
 
-  const files: Record<string, [string, string]> = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/app.css": ["app.css", "text/css"] };
+  const files: Record<string, [string, string]> = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/app.css": ["app.css", "text/css"], "/tiles.js": ["tiles.js", "text/javascript"], "/tiles.css": ["tiles.css", "text/css"] };
   for (const [path, [file, type]] of Object.entries(files)) {
     app.get(path, async (c) => c.body(await readFile(new URL(`../public/${file}`, import.meta.url)), 200, { "content-type": `${type}; charset=utf-8`, "cache-control": "no-cache" }));
   }
-  app.use("/help/*", serveStatic({ root: fileURLToPath(new URL("../public", import.meta.url)) })); // sends video in parts, which Safari needs
+  for (const folder of ["/help/*", "/fonts/*"]) app.use(folder, serveStatic({ root: fileURLToPath(new URL("../public", import.meta.url)) })); // sends video in parts, which Safari needs
   app.get("/api/config", (c) => c.json({ demo, user: c.get("user") ?? null }));
 
   app.post("/api/projects", async (c) => {

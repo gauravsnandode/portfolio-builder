@@ -1,0 +1,9 @@
+.tile{--deep:color-mix(in oklab,var(--accent) 32%,#0d1117);display:block;width:100%;aspect-ratio:1;background:var(--b);overflow:hidden}
+.k0{--b:var(--tint);--f:var(--accent);--g:var(--deep)}
+.k1{--b:var(--accent);--f:var(--tint);--g:var(--spark)}
+.k2{--b:var(--deep);--f:var(--spark);--g:var(--tint)}
+.k3{--b:var(--spark);--f:var(--deep);--g:var(--accent)}
+.tile .F{fill:var(--f)}.tile .G{fill:var(--g)}.tile .B{fill:var(--b)}
+.tile .S,.tile .Z,.tile .T,.tile .Y,.tile .P{fill:none;stroke:var(--f);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.tile .Z{stroke:var(--g);stroke-width:5}.tile .T{stroke-width:4}.tile .Y{stroke:var(--b);stroke-width:5}.tile .P{stroke-width:26;stroke-linecap:butt}
+.tile .L{font:800 74px var(--display,system-ui);text-anchor:middle;dominant-baseline:central}

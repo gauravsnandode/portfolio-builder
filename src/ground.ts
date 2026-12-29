@@ -1,18 +1,19 @@
+import { PALETTES } from "../public/tiles.js";
 import type { Evidence } from "./llm.ts";
 import type { Place } from "./places.ts";
 import type { Category, Draft, Look, Profile } from "./schema.ts";
 
 /** Default look for each line of work. The owner can change it in the editor. */
 export const STYLE: Record<Category, { look: Look; accent: string }> = {
-  health: { look: "calm", accent: "#0f766e" },
-  education: { look: "calm", accent: "#3b5bdb" },
-  fitness: { look: "bold", accent: "#f0532d" },
-  trades: { look: "bold", accent: "#f2b705" },
-  finance: { look: "ledger", accent: "#1f4e3d" },
-  legal: { look: "ledger", accent: "#6b2737" },
-  beauty: { look: "warm", accent: "#a8486b" },
-  food: { look: "warm", accent: "#b4441c" },
-  other: { look: "warm", accent: "#4a5a8a" },
+  health: { look: "calm", accent: PALETTES.health.accent },
+  education: { look: "calm", accent: PALETTES.education.accent },
+  fitness: { look: "bold", accent: PALETTES.fitness.accent },
+  trades: { look: "bold", accent: PALETTES.trades.accent },
+  finance: { look: "ledger", accent: PALETTES.finance.accent },
+  legal: { look: "ledger", accent: PALETTES.legal.accent },
+  beauty: { look: "warm", accent: PALETTES.beauty.accent },
+  food: { look: "warm", accent: PALETTES.food.accent },
+  other: { look: "warm", accent: PALETTES.other.accent },
 };
 
 const normUrl = (u: string) => u.trim().toLowerCase().replace(/^https?:\/\/(www\.|m\.)?/, "").replace(/#.*$/, "").replace(/\/+$/, "");

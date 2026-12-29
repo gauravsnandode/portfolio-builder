@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { createApp } from "../src/app.ts";
 import type { Engine } from "../src/engine.ts";
 import { ground } from "../src/ground.ts";
+import { guess, tiles } from "../public/tiles.js";
 import { accentColors, contrast, renderSite } from "../src/render.ts";
 import { Store } from "../src/store.ts";
 
@@ -68,4 +69,13 @@ test("the whole journey: search, choose, edit, publish, delete", async () => {
   await call(at, "DELETE");
   assert.equal((await call(url)).status, 404);
   assert.equal((await call(at)).status, 404);
+});
+
+test("tiles repeat for the same name, differ between names, and never carry typed markup", () => {
+  const set = (name: string) => tiles({ name, category: "food", count: 16 }).join("");
+  assert.equal(set("Asha Rao"), set(" asha rao "));
+  assert.notEqual(set("Asha Rao"), set("Vikram Shah"));
+  assert.match(set("आशा"), />आ<\/text>/);
+  for (const name of ["<script>", "&<>\"'", ""]) assert.ok(!/script|<>|&/i.test(set(name)));
+  assert.deepEqual(["gym trainer", "dentist", "CA", "home baker", "lawyer", "plumber", "astronaut", ""].map(guess), ["fitness", "health", "finance", "food", "legal", "trades", null, null]);
 });

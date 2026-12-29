@@ -13,11 +13,11 @@ const dir = mkdtempSync("data/video-");
 const server = spawn(process.execPath, ["src/server.ts"], { env: { ...process.env, DEMO: "1", DB_PATH: ":memory:", PORT, NODE_ENV: "", POTATO_CLIENT_ID: "" }, stdio: "ignore" });
 
 // The app runs in a frame; the caption bar and cursor live around it, so they never cover its controls.
-const stage = `<!doctype html><style>*{margin:0;box-sizing:border-box}body{width:${W}px;height:${H + BAR}px;overflow:hidden;background:#17211c;font-family:"Avenir Next",system-ui,sans-serif;color:#fff}
+const stage = `<!doctype html><style>*{margin:0;box-sizing:border-box}body{width:${W}px;height:${H + BAR}px;overflow:hidden;background:#15171c;font-family:"Avenir Next",system-ui,sans-serif;color:#fff}
 iframe{display:block;border:0;width:${W}px;height:${H}px;background:#fff}
-#cap{height:${BAR}px;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:0 28px;font-size:23px;font-weight:600}#cap small{font-size:14px;font-weight:400;color:#b9c7bf;white-space:nowrap}
-#card{pointer-events:none;position:fixed;inset:0 0 ${BAR}px;background:#0b6b43;display:grid;place-content:center;text-align:center;gap:14px;transition:opacity .5s}#card b{font-size:50px;letter-spacing:-.02em;font-weight:600}#card span{font-size:23px}
-#cur{position:fixed;left:0;top:0;width:26px;height:26px;transform:translate(560px,420px);transition:transform .7s cubic-bezier(.4,0,.2,1);z-index:9}#cur.hit::after{content:"";position:absolute;left:-15px;top:-15px;width:34px;height:34px;border-radius:50%;background:#0b6b4366}</style>
+#cap{height:${BAR}px;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:0 28px;font-size:23px;font-weight:600}#cap small{font-size:14px;font-weight:400;color:#c5c9d3;white-space:nowrap}
+#card{pointer-events:none;position:fixed;inset:0 0 ${BAR}px;background:#ffc928;color:#15171c;display:grid;place-content:center;text-align:center;gap:14px;transition:opacity .5s}@font-face{font-family:Bricolage;src:url(/fonts/bricolage.woff2);font-weight:400 800}#card b{font:800 74px/1 Bricolage;letter-spacing:-.035em}#card span{font-size:23px}
+#cur{pointer-events:none;position:fixed;left:0;top:0;width:26px;height:26px;transform:translate(560px,420px);transition:transform .7s cubic-bezier(.4,0,.2,1);z-index:9}#cur.hit::after{content:"";position:absolute;left:-15px;top:-15px;width:34px;height:34px;border-radius:50%;background:#2440d666}</style>
 <iframe src="/"></iframe><div id="card"><b></b><span></span></div><div id="cap"><span></span><small>Example with made-up details</small></div>
 <div id="cur"><svg viewBox="0 0 24 24" width="26"><path d="M3 2l7.5 19 2.6-7.9L21 10.5z" fill="#111" stroke="#fff" stroke-width="1.6"/></svg></div>`;
 
@@ -38,7 +38,7 @@ try {
   const app = page.frameLocator("iframe").first();
   const preview = app.frameLocator(".preview iframe");
   await app.locator(".sentence").waitFor();
-  await app.locator(".help").evaluate((n) => n.remove()); // no video inside the video
+  await app.locator(".video").evaluate((n) => { n.replaceChildren(); n.textContent = "Your website"; n.classList.add("stand-in"); }); // no video inside the video
   await app.locator("#demo").evaluate((n) => n.remove()); // the caption bar already says it is an example
 
   const say = (text) => page.evaluate((t) => { document.querySelector("#cap span").textContent = t; }, text);

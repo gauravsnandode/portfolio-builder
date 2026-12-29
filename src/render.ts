@@ -1,14 +1,15 @@
+import { PALETTES, tiles } from "../public/tiles.js";
 import { html, raw } from "./html.ts";
 import type { Look, Profile } from "./schema.ts";
 import { SITE_CSS } from "./site-css.ts";
 
 const FONTS: Record<Look, string> = {
-  calm: "Figtree:wght@400;500;600;700",
+  calm: "Gabarito:wght@500;700;800&family=Figtree:wght@400;500;600;700",
   bold: "Barlow+Condensed:wght@700;800&family=Barlow:wght@400;500;600",
-  ledger: "Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Source+Sans+3:wght@400;600",
+  ledger: "Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,800&family=Source+Sans+3:wght@400;600",
   warm: "Young+Serif&family=Karla:wght@400;500;700",
 };
-const PAPER: Record<Look, string> = { calm: "#f5f8f8", bold: "#ffffff", ledger: "#ffffff", warm: "#fffdfa" };
+const PAPER: Record<Look, string> = { calm: "#ffffff", bold: "#ffffff", ledger: "#ffffff", warm: "#ffffff" };
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 function luminance(hex: string) {
@@ -34,6 +35,9 @@ export function renderSite(p: Profile): string {
   const services = shown(p.services).filter((s) => s.name);
   const credentials = shown(p.credentials).filter((c) => c.text);
   const reviews = shown(p.reviews).filter((r) => r.quote);
+  // The shortest review leads in large type. Nothing is ever cut to make it fit.
+  const lead = reviews.filter((r) => r.quote.length <= 220).sort((a, b) => a.quote.length - b.quote.length)[0];
+  const others = reviews.filter((r) => r !== lead);
   const contacts = shown(p.contacts).filter((c) => c.value);
   const links = shown(p.links).filter((l) => webUrl(l.url));
   const rating = p.rating?.show ? p.rating : null;
@@ -60,7 +64,7 @@ export function renderSite(p: Profile): string {
 
   const ratingText = rating && html`<strong>${rating.value}</strong> out of 5${rating.count ? html`, from ${rating.count.toLocaleString("en")} reviews` : ""} on ${rating.sourceName}`;
   const glance = [
-    rating && html`<div><dt>Rated</dt><dd>${ratingText}</dd></div>`,
+    rating && html`<div class="score"><dt>Rated</dt><dd>${ratingText}</dd></div>`,
     address && html`<div><dt>Find us</dt><dd>${address}</dd></div>`,
     phone && html`<div><dt>Call</dt><dd>${phone}</dd></div>`,
     credentials[0] && html`<div><dt>Background</dt><dd>${credentials[0].text}</dd></div>`,
@@ -72,6 +76,14 @@ export function renderSite(p: Profile): string {
     reviews.length && ["reviews", "Reviews"],
     ["contact", "Contact"],
   ].filter((n) => Array.isArray(n)) as [string, string][];
+
+  const art = { name: p.displayName, category: p.category, profession: p.profession };
+  // A photo takes nine of the sixteen squares. Without one, a single motif takes four.
+  const patchwork = tiles({ ...art, count: p.photo ? 7 : 13 }).map(raw);
+  const frieze = tiles({ ...art, name: `${p.displayName} frieze`, count: 14, columns: 14, letter: false }).map(raw);
+  const corner = p.displayName.length % 4;
+  const palette = PALETTES[p.category];
+  const by = (r: (typeof reviews)[number]) => html`<figcaption>${r.author}${r.sourceName && html`, on ${webUrl(r.source) ? out(r.source!, r.sourceName) : r.sourceName}`}</figcaption>`;
 
   const paper = PAPER[p.look];
   const color = accentColors(p.accent, paper);
@@ -94,7 +106,7 @@ export function renderSite(p: Profile): string {
 <meta name="theme-color" content="${p.accent}">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${raw(FONTS[p.look])}&display=swap">
-<style>:root{--accent:${p.accent};--on-accent:${color.on};--accent-text:${color.text};--paper:${paper}}${raw(SITE_CSS)}</style>
+<style>:root{--accent:${p.accent};--on-accent:${color.on};--accent-text:${color.text};--paper:${paper};--spark:${palette.spark};--tint:${palette.tint}}${raw(SITE_CSS)}</style>
 <script type="application/ld+json">${raw(schemaOrg)}</script>
 </head>
 <body class="${p.look}">
@@ -103,15 +115,15 @@ export function renderSite(p: Profile): string {
   <nav>${nav.map(([id, label]) => html`<a href="#${id}">${label}</a>`)}</nav>
 </header>
 <main id="top">
-  <section class="hero"><div class="wrap">
+  <section class="hero${p.photo ? " has-photo" : ""}"><div class="wrap">
     <div class="pitch">
       ${p.profession && html`<p class="role">${p.profession}</p>`}
       <h1>${p.headline || p.displayName}</h1>
       ${main && html`<p class="actions">${link(main.href, p.ctaLabel, "button")}${actions[1] && link(actions[1].href, actions[1].label, "button quiet")}</p>`}
-      ${p.photo && ratingText && html`<p class="rated">${ratingText}</p>`}
     </div>
-    ${p.photo ? html`<img class="portrait" src="${p.photo}" alt="${p.displayName}">` : glance.length > 0 && html`<dl class="glance">${glance}</dl>`}
+    <div class="patchwork corner${corner}">${p.photo && html`<img src="${p.photo}" alt="${p.displayName}">`}${patchwork}</div>
   </div></section>
+  ${glance.length > 0 && html`<div class="facts"><dl class="wrap">${glance}</dl></div>`}
 
   ${services.length > 0 && html`<section id="services" class="services"><div class="wrap">
     <h2>${p.servicesTitle}</h2>
@@ -128,9 +140,11 @@ export function renderSite(p: Profile): string {
 
   ${reviews.length > 0 && html`<section id="reviews" class="reviews"><div class="wrap">
     <h2>What people say</h2>
-    <div class="quotes">${reviews.map((r) => html`<figure><blockquote>${r.quote}</blockquote><figcaption>${r.author}${r.sourceName && html`, on ${webUrl(r.source) ? out(r.source!, r.sourceName) : r.sourceName}`}</figcaption></figure>`)}</div>
+    ${lead && html`<figure class="lead"><blockquote>${lead.quote}</blockquote>${by(lead)}</figure>`}
+    <div class="quotes">${others.map((r) => html`<figure><blockquote>${r.quote}</blockquote>${by(r)}</figure>`)}</div>
   </div></section>`}
 
+  <div class="frieze">${frieze}</div>
   <section id="contact" class="contact"><div class="wrap">
     <div>
       <h2>${p.ctaLabel}</h2>

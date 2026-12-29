@@ -40,6 +40,8 @@ products, so use a paid plan for real customers.
 
 Projects and published sites are stored in SQLite at `data/app.db`.
 
+The tile artwork in `public/tiles.js` is shared by the builder and the finished sites: the trade picks the drawings and colours, the name picks the arrangement.
+
 The help video on the first screen is recorded from demo mode by `scripts/record-help.mjs`. Run it again after changing the screens.
 
 ## Limits
