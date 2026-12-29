@@ -16,8 +16,10 @@ input,textarea,select,button{font:inherit;color:inherit}
 .sentence input::placeholder{color:#7b8a82}
 .sentence+.hint{margin-top:1rem}
 @media(max-width:560px){.sentence{line-height:1.5}.sentence label{display:block;white-space:normal;margin-bottom:1rem}.sentence input{display:block;width:100%}}
-.help{margin-top:3.5rem;padding-top:2rem;border-top:1px solid var(--line)}
-.help video{display:block;width:100%;aspect-ratio:1280/810;margin-top:1rem;border-radius:.5rem;background:var(--ink)}
+.help{margin-bottom:3rem}
+form+.help{margin:3.5rem 0 0}
+.step:has(>.help:first-child){padding-top:1.75rem}
+.help video{display:block;width:min(100%,600px);aspect-ratio:1280/810;margin-top:1rem;border-radius:.5rem;background:var(--ink)}
 .hint{color:var(--soft);font-size:.95rem}
 details{margin-top:1.5rem}
 summary{cursor:pointer}

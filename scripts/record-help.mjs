@@ -38,6 +38,7 @@ try {
   const app = page.frameLocator("iframe").first();
   const preview = app.frameLocator(".preview iframe");
   await app.locator(".sentence").waitFor();
+  await app.locator(".help").evaluate((n) => n.remove()); // no video inside the video
   await app.locator("#demo").evaluate((n) => n.remove()); // the caption bar already says it is an example
 
   const say = (text) => page.evaluate((t) => { document.querySelector("#cap span").textContent = t; }, text);

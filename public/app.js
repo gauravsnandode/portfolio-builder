@@ -55,13 +55,17 @@ function askWho(input = {}, message = "") {
   el("details", { open: Boolean(input.links?.length) }, el("summary", {}, "Add your own links (optional, makes the result much better)"),
     el("label", { className: "field", htmlFor: "links" }, el("span", {}, "Instagram, Facebook, Google Maps, Practo or your old website, one per line"), links)),
   el("div", { className: "row" }, button), error);
+  const help = el("section", { className: "help" }, el("h2", {}, "See how it works"),
+    el("p", { className: "hint" }, "A one-minute video with captions and no sound. The person in it is made up."),
+    el("video", { src: "/help/how-it-works.mp4", poster: "/help/how-it-works.jpg", controls: true, preload: "none", playsInline: true, "aria-label": "Video: type your name, pick your match, check the website, then publish" }));
+  // People coming back to fix something need the form first, not the video.
+  const again = Boolean(message || input.name);
   show(el("section", { className: "step" },
+    again ? "" : help,
     el("h1", {}, "Tell us your name. We'll build your website."),
     el("p", { className: "lead" }, "We look up what is already public about your work, write a website from it, and show you everything before it goes live."),
     form,
-    el("section", { className: "help" }, el("h2", {}, "See how it works"),
-      el("p", { className: "hint" }, "A one-minute video with captions and no sound. The person in it is made up."),
-      el("video", { src: "/help/how-it-works.mp4", poster: "/help/how-it-works.jpg", controls: true, preload: "none", playsInline: true, "aria-label": "Video: type your name, pick your match, check the website, then publish" }))));
+    again ? help : ""));
 }
 
 // ---------- 2. Waiting ----------
