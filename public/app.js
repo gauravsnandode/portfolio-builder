@@ -58,7 +58,10 @@ function askWho(input = {}, message = "") {
   show(el("section", { className: "step" },
     el("h1", {}, "Tell us your name. We'll build your website."),
     el("p", { className: "lead" }, "We look up what is already public about your work, write a website from it, and show you everything before it goes live."),
-    form));
+    form,
+    el("section", { className: "help" }, el("h2", {}, "See how it works"),
+      el("p", { className: "hint" }, "A one-minute video with captions and no sound. The person in it is made up."),
+      el("video", { src: "/help/how-it-works.mp4", poster: "/help/how-it-works.jpg", controls: true, preload: "none", playsInline: true, "aria-label": "Video: type your name, pick your match, check the website, then publish" }))));
 }
 
 // ---------- 2. Waiting ----------

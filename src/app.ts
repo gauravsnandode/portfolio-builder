@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import OpenAI from "openai";
@@ -74,6 +76,7 @@ export function createApp(store: Store, engine: Engine, { demo = false, auth }: 
   for (const [path, [file, type]] of Object.entries(files)) {
     app.get(path, async (c) => c.body(await readFile(new URL(`../public/${file}`, import.meta.url)), 200, { "content-type": `${type}; charset=utf-8`, "cache-control": "no-cache" }));
   }
+  app.use("/help/*", serveStatic({ root: fileURLToPath(new URL("../public", import.meta.url)) })); // sends video in parts, which Safari needs
   app.get("/api/config", (c) => c.json({ demo, user: c.get("user") ?? null }));
 
   app.post("/api/projects", async (c) => {
