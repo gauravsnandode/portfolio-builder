@@ -41,14 +41,35 @@ export async function withBackups<T>(models: string[], call: (model: string) => 
   }
 }
 
+const SILENCE_MS = 45_000;
+const TOTAL_MS = 6 * 60_000;
+
+/** Streams the reply, so a slow answer is left to finish and only a silent one is given up on. */
+export async function complete(client: OpenAI, params: Params, silenceMs = SILENCE_MS): Promise<OpenAI.Chat.ChatCompletion> {
+  const stop = new AbortController();
+  let silence = setTimeout(() => stop.abort(), silenceMs);
+  const total = setTimeout(() => stop.abort(), TOTAL_MS);
+  try {
+    const stream = client.chat.completions.stream({ ...params, stream: true, stream_options: { include_usage: true } }, { signal: stop.signal });
+    stream.on("chunk", () => { clearTimeout(silence); silence = setTimeout(() => stop.abort(), silenceMs); });
+    return await stream.finalChatCompletion();
+  } catch (e) {
+    if (stop.signal.aborted) throw new OpenAI.APIConnectionTimeoutError({ message: "No answer in time" });
+    throw e;
+  } finally {
+    clearTimeout(silence);
+    clearTimeout(total);
+  }
+}
+
 let client: OpenAI | undefined;
 const sendToProvider: Send = async (params) => {
   const { LLM_API_KEY: apiKey, LLM_BASE_URL: baseURL, LLM_MODEL = "", LLM_REASONING_EFFORT: effort } = process.env;
   const models = LLM_MODEL.split(",").map((m) => m.trim()).filter(Boolean);
   if (!apiKey || !baseURL || !models.length) throw new SetupError("Set LLM_BASE_URL, LLM_MODEL and LLM_API_KEY in .env");
   // People often paste the full endpoint; the client adds /chat/completions itself.
-  client ??= new OpenAI({ apiKey, baseURL: baseURL.replace(/\/chat\/completions\/?$/, ""), maxRetries: 0, timeout: 60_000 });
-  return withBackups(models, (model) => client!.chat.completions.create({ ...params, model, ...(effort && { reasoning_effort: effort as Params["reasoning_effort"] }) }));
+  client ??= new OpenAI({ apiKey, baseURL: baseURL.replace(/\/chat\/completions\/?$/, ""), maxRetries: 0 });
+  return withBackups(models, (model) => complete(client!, { ...params, model, ...(effort && { reasoning_effort: effort as Params["reasoning_effort"] }) }));
 };
 
 const SearchInput = z.object({ query: z.string().min(1), site: z.string().nullish() });

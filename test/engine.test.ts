@@ -3,7 +3,7 @@ import { test } from "node:test";
 import OpenAI from "openai";
 import { makeEngine } from "../src/engine.ts";
 import { ground } from "../src/ground.ts";
-import { makeLlm, type Send, withBackups } from "../src/llm.ts";
+import { complete, makeLlm, type Send, withBackups } from "../src/llm.ts";
 import { toPlace } from "../src/places.ts";
 import type { Draft } from "../src/schema.ts";
 import { TavilyAccountError, type Web } from "../src/tavily.ts";
@@ -122,4 +122,26 @@ test("a busy model hands over to the backup, and a bad key is not retried", asyn
   await assert.rejects(withBackups(["a"], async () => { tries++; throw busy; }, nap), /503/);
   assert.equal(tries, 8);
   await assert.rejects(withBackups(["a", "b"], async () => { tries = -1; throw new OpenAI.AuthenticationError(401, {}, "bad key", new Headers()); }, nap), /401/);
+  const asked: string[] = [];
+  const refused = new OpenAI.UnprocessableEntityError(422, {}, "rejected by content safety screening", new Headers());
+  await assert.rejects(withBackups(["a", "b"], async (m) => { asked.push(m); throw refused; }, nap), /422/);
+  assert.deepEqual(asked, ["a"], "a safety refusal is not taken to another model");
+});
+
+test("a slow reply is left to finish and a silent one is given up on", async () => {
+  const chunk = (delta: object, finish_reason: string | null = null) => `data: ${JSON.stringify({ id: "1", object: "chat.completion.chunk", created: 1, model: "m", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+  const tool = { index: 0, id: "t0", type: "function", function: { name: "web_search", arguments: '{"query":' }, extra_content: { signature: "keep me" } };
+  const parts = [chunk({ role: "assistant", tool_calls: [tool] }), chunk({ tool_calls: [{ index: 0, function: { arguments: '"x"}' } }] }), chunk({}, "tool_calls"), "data: [DONE]\n\n"];
+  const server = (stall: boolean) => new OpenAI({ apiKey: "k", baseURL: "http://test", maxRetries: 0, fetch: async (_url, init) => new Response(new ReadableStream({
+    async start(c) {
+      init?.signal?.addEventListener("abort", () => c.error(new DOMException("aborted", "AbortError")));
+      for (const p of stall ? parts.slice(0, 1) : parts) { await new Promise((r) => setTimeout(r, 40)); c.enqueue(new TextEncoder().encode(p)); }
+      if (!stall) c.close();
+    } }), { headers: { "content-type": "text/event-stream" } }) });
+  const params = { model: "m", messages: [{ role: "user" as const, content: "hi" }] };
+  const reply = await complete(server(false), params, 100); // takes 160ms in all, never silent for 100ms
+  const call = reply.choices[0]!.message.tool_calls![0] as any;
+  assert.equal(call.function.arguments, '{"query":"x"}');
+  assert.equal(call.extra_content?.signature, "keep me", "Gemini needs this sent back");
+  await assert.rejects(complete(server(true), params, 100), OpenAI.APIConnectionTimeoutError);
 });

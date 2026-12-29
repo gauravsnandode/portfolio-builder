@@ -20,6 +20,8 @@ const body = async (c: Context): Promise<Record<string, unknown>> => ((await c.r
 function friendly(e: unknown): string {
   if (e instanceof TavilyAccountError) return "Web search is not working because of a problem with the Tavily key or plan. Whoever runs this server needs to check it.";
   if (e instanceof SetupError || e instanceof OpenAI.AuthenticationError || (e instanceof OpenAI.APIError && /api.?key/i.test(e.message))) return "The builder is not connected to an AI model yet. Whoever runs this server needs to check the LLM settings.";
+  // A refusal is final: it is not retried or passed to the backup model.
+  if (e instanceof OpenAI.APIError && /safety/i.test(e.message)) return "The AI provider's safety check declined this search. Try again with more detail, such as your city or your own links.";
   if (e instanceof OpenAI.NotFoundError) return "The AI model named in the settings was not found. Whoever runs this server needs to check it.";
   if (e instanceof OpenAI.RateLimitError || (e instanceof OpenAI.APIError && e.status === 402)) return "The AI model's usage limit has been reached. Please try again later.";
   if (e instanceof OpenAI.APIConnectionError) return "We could not reach the AI model. Please try again.";
