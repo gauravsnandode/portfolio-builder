@@ -22,18 +22,33 @@ export type Send = (params: Omit<Params, "model">) => Promise<OpenAI.Chat.ChatCo
 
 export class SetupError extends Error {}
 
-/** The client logs every request; keep only the lines that explain a delay. */
-const quiet = () => {};
-const retryLog = { error: console.error, warn: console.warn, debug: quiet, info: (m: string) => { if (/retry|failed|timed out/i.test(m)) console.warn(`[llm] ${m.replace(/https?:\S+/g, "").slice(0, 200)}`); } };
+const ATTEMPTS = 8;
+/** Busy, broken or silent: worth trying again. Anything else is a real error. */
+const isTemporary = (e: unknown) => e instanceof OpenAI.APIConnectionError || (e instanceof OpenAI.APIError && (e.status === 429 || (e.status ?? 0) >= 500));
+
+/** Tries each model in turn, so one overloaded model does not hold everything up. */
+export async function withBackups<T>(models: string[], call: (model: string) => Promise<T>, pause = (ms: number) => new Promise((r) => setTimeout(r, ms))): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    const model = models[(attempt - 1) % models.length]!;
+    try {
+      return await call(model);
+    } catch (e) {
+      if (!isTemporary(e) || attempt >= ATTEMPTS) throw e;
+      console.warn(`[llm] ${model}: ${(e as Error).message.slice(0, 80)} (attempt ${attempt} of ${ATTEMPTS})`);
+      // Wait only after every model has had a turn: 1s, 2s, 4s…
+      if (attempt % models.length === 0) await pause(1000 * 2 ** Math.min(4, attempt / models.length - 1));
+    }
+  }
+}
 
 let client: OpenAI | undefined;
 const sendToProvider: Send = async (params) => {
-  const { LLM_API_KEY: apiKey, LLM_BASE_URL: baseURL, LLM_MODEL: model, LLM_REASONING_EFFORT: effort } = process.env;
-  if (!apiKey || !baseURL || !model) throw new SetupError("Set LLM_BASE_URL, LLM_MODEL and LLM_API_KEY in .env");
-  // Free plans have low per-minute limits; the client waits and retries when told to slow down.
+  const { LLM_API_KEY: apiKey, LLM_BASE_URL: baseURL, LLM_MODEL = "", LLM_REASONING_EFFORT: effort } = process.env;
+  const models = LLM_MODEL.split(",").map((m) => m.trim()).filter(Boolean);
+  if (!apiKey || !baseURL || !models.length) throw new SetupError("Set LLM_BASE_URL, LLM_MODEL and LLM_API_KEY in .env");
   // People often paste the full endpoint; the client adds /chat/completions itself.
-  client ??= new OpenAI({ apiKey, baseURL: baseURL.replace(/\/chat\/completions\/?$/, ""), maxRetries: 6, timeout: 90_000, logLevel: "info", logger: retryLog });
-  return client.chat.completions.create({ ...params, model, ...(effort && { reasoning_effort: effort as Params["reasoning_effort"] }) });
+  client ??= new OpenAI({ apiKey, baseURL: baseURL.replace(/\/chat\/completions\/?$/, ""), maxRetries: 0, timeout: 60_000 });
+  return withBackups(models, (model) => client!.chat.completions.create({ ...params, model, ...(effort && { reasoning_effort: effort as Params["reasoning_effort"] }) }));
 };
 
 const SearchInput = z.object({ query: z.string().min(1), site: z.string().nullish() });
@@ -59,7 +74,7 @@ export function makeLlm(send: Send = sendToProvider, web: Web = tavily) {
     const started = Date.now();
     const reply = await send(params);
     const choice = reply.choices?.[0];
-    console.log(`[llm] in=${reply.usage?.prompt_tokens} out=${reply.usage?.completion_tokens} finish=${choice?.finish_reason} ${Math.round((Date.now() - started) / 1000)}s`);
+    console.log(`[llm] ${reply.model} in=${reply.usage?.prompt_tokens} out=${reply.usage?.completion_tokens} finish=${choice?.finish_reason} ${Math.round((Date.now() - started) / 1000)}s`);
     if (!choice) throw new Error("The model sent an empty reply");
     if (choice.message.refusal || !["stop", "tool_calls"].includes(choice.finish_reason)) throw new Error(`The model stopped early: ${choice.message.refusal ?? choice.finish_reason}`);
     return choice.message;

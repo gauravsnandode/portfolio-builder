@@ -16,7 +16,7 @@ env:
   NODE_ENV: production
   DB_PATH: /srv/app/data/app.db   # this folder survives deploys
   LLM_BASE_URL: https://integrate.api.nvidia.com/v1
-  LLM_MODEL: thinkingmachines/inkling-2-mini
+  LLM_MODEL: thinkingmachines/inkling-2-mini, qwen/qwen4-35b-a3b   # the second is the backup
 
 secrets:
   - LLM_API_KEY

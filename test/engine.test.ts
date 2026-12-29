@@ -3,7 +3,7 @@ import { test } from "node:test";
 import OpenAI from "openai";
 import { makeEngine } from "../src/engine.ts";
 import { ground } from "../src/ground.ts";
-import { makeLlm, type Send } from "../src/llm.ts";
+import { makeLlm, type Send, withBackups } from "../src/llm.ts";
 import { toPlace } from "../src/places.ts";
 import type { Draft } from "../src/schema.ts";
 import { TavilyAccountError, type Web } from "../src/tavily.ts";
@@ -110,4 +110,16 @@ test("without a confirmed match nothing is researched", async () => {
 
 test("a blocked or cut-off reply is an error, not a website", async () => {
   for (const reason of ["content_filter", "length"]) await assert.rejects(fake([say("", reason)]).engine.identify(input, () => {}), new RegExp(reason));
+});
+
+test("a busy model hands over to the backup, and a bad key is not retried", async () => {
+  const busy = new OpenAI.InternalServerError(503, {}, "overloaded", new Headers());
+  const used: string[] = [];
+  const nap = async () => {};
+  assert.equal(await withBackups(["a", "b"], async (m) => { used.push(m); if (used.length < 4) throw busy; return "ok"; }, nap), "ok");
+  assert.deepEqual(used, ["a", "b", "a", "b"]);
+  let tries = 0;
+  await assert.rejects(withBackups(["a"], async () => { tries++; throw busy; }, nap), /503/);
+  assert.equal(tries, 8);
+  await assert.rejects(withBackups(["a", "b"], async () => { tries = -1; throw new OpenAI.AuthenticationError(401, {}, "bad key", new Headers()); }, nap), /401/);
 });
