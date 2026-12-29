@@ -21,7 +21,7 @@ body:has(.editor) #who{background:var(--sun)}
 .home .hint{color:inherit}
 .watch>.hint{margin-top:.8rem}
 .quilt{display:grid;grid-template-columns:repeat(5,1fr)}
-.quilt .video{grid-area:2/1/3/6;background:var(--ink)}
+.quilt .video{grid-area:2/1/3/6;background:var(--ink);border:12px solid var(--ink);box-shadow:0 0 0 4px #fff;position:relative;z-index:1}
 .quilt video{display:block;width:100%;aspect-ratio:1280/810}
 .stand-in{aspect-ratio:1280/810;display:grid;place-content:center;color:#fff;font:800 3rem/1 var(--display);letter-spacing:-.03em}
 .sentence{margin-top:clamp(1rem,2.6vh,2.2rem);font:600 clamp(1.45rem,2.3vw,2.1rem)/1.75 var(--display);letter-spacing:-.015em}

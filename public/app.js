@@ -66,7 +66,7 @@ function askWho(input = {}, message = "") {
   el("details", { open: Boolean(input.links?.length) }, el("summary", {}, "Add your own links (optional, makes the result much better)"),
     el("label", { className: "field", htmlFor: "links" }, el("span", {}, "Instagram, Facebook, Google Maps, Practo or your old website, one per line"), links)),
   el("div", { className: "row" }, button), error);
-  const video = el("div", { className: "video" }, el("video", { src: "/help/how-it-works.mp4?v=2", poster: "/help/how-it-works.jpg?v=2", controls: true, preload: "none", playsInline: true, "aria-label": "Video: type your name, pick your match, check the website, then publish" }));
+  const video = el("div", { className: "video" }, el("video", { src: "/help/how-it-works.mp4?v=3", poster: "/help/how-it-works.jpg?v=3", controls: true, preload: "none", playsInline: true, "aria-label": "Video: type your name, pick your match, check the website, then publish" }));
   // The patchwork around the video follows what is typed, like the finished website will.
   const quilt = el("div", { className: "quilt" }, video);
   let drawn = "", timer;
@@ -84,7 +84,7 @@ function askWho(input = {}, message = "") {
       el("h1", {}, "Tell us your name. We'll build your website."),
       el("p", { className: "lead" }, "We look up what is already public about your work, write a website from it, and show you everything before it goes live."),
       form),
-    el("div", { className: "watch" }, quilt, el("p", { className: "hint" }, "Watch how it works: one minute, captions, no sound. The person in it is made up."))));
+    el("div", { className: "watch" }, quilt, el("p", { className: "hint" }, "Watch how it works: one minute, with sound and captions. The person in it is made up."))));
 }
 
 // ---------- 2. Waiting ----------

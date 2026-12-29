@@ -1,11 +1,31 @@
 // Records public/help/how-it-works.mp4 from the app in demo mode (made-up data, no paid calls).
-// Needs Google Chrome. Run:  npm i --no-save playwright-core ffmpeg-static && node scripts/record-help.mjs
+// Needs Google Chrome. Run:  npm i --no-save playwright-core ffmpeg-static && node --env-file=.env scripts/record-help.mjs
+// The key is only used when a spoken line in SPOKEN has changed.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import ffmpeg from "ffmpeg-static";
 import { chromium } from "playwright-core";
+import { music, voice } from "./help-audio.mjs";
+
+/** What is said when a caption starting with this text appears. */
+const SPOKEN = {
+  "How to build your website": "Here's how to get your own website, just from your name.",
+  "1.": "First, type your name. Adding your work and city helps us find the right person.",
+  "2.": "We look for your public pages. This can take a few minutes.",
+  "3.": "Pick the one that's you. We only use that person's details.",
+  "4.": "Then we write your website, and check facts against their sources.",
+  "5.": "Read everything. Change any text, and the preview updates.",
+  "6.": "Tap a suggested service to add it, if you offer it.",
+  "7.": "Anything we couldn't confirm stays hidden until you tick it.",
+  "8.": "Choose a look you like.",
+  "9.": "Confirm it's your business, then publish.",
+  "Your website is live.": "Your website is live! Share the link with your customers.",
+  "Ready when": "Now, try it with your own name."
+};
+const clips = {};
+for (const [k, text] of Object.entries(SPOKEN)) clips[k] = await voice(text);
 
 const PORT = 3141, URL_ = `http://127.0.0.1:${PORT}`, W = 1120, H = 630, BAR = 78;
 mkdirSync("data", { recursive: true });
@@ -16,7 +36,7 @@ const server = spawn(process.execPath, ["src/server.ts"], { env: { ...process.en
 const stage = `<!doctype html><style>*{margin:0;box-sizing:border-box}body{width:${W}px;height:${H + BAR}px;overflow:hidden;background:#15171c;font-family:"Avenir Next",system-ui,sans-serif;color:#fff}
 iframe{display:block;border:0;width:${W}px;height:${H}px;background:#fff}
 #cap{height:${BAR}px;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:0 28px;font-size:23px;font-weight:600}#cap small{font-size:14px;font-weight:400;color:#c5c9d3;white-space:nowrap}
-#card{pointer-events:none;position:fixed;inset:0 0 ${BAR}px;background:#ffc928;color:#15171c;display:grid;place-content:center;text-align:center;gap:14px;transition:opacity .5s}@font-face{font-family:Bricolage;src:url(/fonts/bricolage.woff2);font-weight:400 800}#card b{font:800 74px/1 Bricolage;letter-spacing:-.035em}#card span{font-size:23px}
+#card{pointer-events:none;position:fixed;inset:0 0 ${BAR}px;background:#2440d6;color:#fff;display:grid;place-content:center;text-align:center;gap:14px;transition:opacity .5s}@font-face{font-family:Bricolage;src:url(/fonts/bricolage.woff2);font-weight:400 800}#card b{font:800 74px/1 Bricolage;letter-spacing:-.035em}#card span{font-size:23px}
 #cur{pointer-events:none;position:fixed;left:0;top:0;width:26px;height:26px;transform:translate(560px,420px);transition:transform .7s cubic-bezier(.4,0,.2,1);z-index:9}#cur.hit::after{content:"";position:absolute;left:-15px;top:-15px;width:34px;height:34px;border-radius:50%;background:#2440d666}</style>
 <iframe src="/"></iframe><div id="card"><b></b><span></span></div><div id="cap"><span></span><small>Example with made-up details</small></div>
 <div id="cur"><svg viewBox="0 0 24 24" width="26"><path d="M3 2l7.5 19 2.6-7.9L21 10.5z" fill="#111" stroke="#fff" stroke-width="1.6"/></svg></div>`;
@@ -41,7 +61,15 @@ try {
   await app.locator(".video").evaluate((n) => { n.replaceChildren(); n.textContent = "Your website"; n.classList.add("stand-in"); }); // no video inside the video
   await app.locator("#demo").evaluate((n) => n.remove()); // the caption bar already says it is an example
 
-  const say = (text) => page.evaluate((t) => { document.querySelector("#cap span").textContent = t; }, text);
+  const cues = [];
+  const quiet = () => wait(Math.max(0, (cues.at(-1)?.end ?? 0) + 350 - Date.now()));
+  /** Shows a caption and notes when to speak it, once the line before it has finished. */
+  const say = async (text) => {
+    await quiet();
+    await page.evaluate((t) => { document.querySelector("#cap span").textContent = t; }, text);
+    const clip = clips[Object.keys(SPOKEN).find((k) => text.startsWith(k))];
+    cues.push({ file: clip.file, at: Date.now(), end: Date.now() + clip.seconds * 1000 });
+  };
   const card = (title, sub) => page.evaluate(([a, b]) => { const c = document.querySelector("#card"); c.style.opacity = a ? 1 : 0; if (a) { c.children[0].textContent = a; c.children[1].textContent = b; } }, [title, sub]);
   const point = async (target) => {
     await target.evaluate((n) => n.scrollIntoView({ block: "center", behavior: "smooth" }));
@@ -65,10 +93,11 @@ try {
     frames.push({ file, at: metadata.timestamp });
     cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
   });
-  await say("How to build your website");
   await card("Your website, from your name", "How it works, in about a minute");
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: W * 1.5, maxHeight: (H + BAR) * 1.5 });
-  await wait(2800);
+  await wait(500);
+  await say("How to build your website");
+  await quiet();
 
   await card("");
   await say("1. Type your name. Your work and city help us find you.");
@@ -117,7 +146,8 @@ try {
   for (const id of ["#services", "#reviews", "#contact"]) { await app.locator(id).evaluate((n) => n.scrollIntoView({ behavior: "smooth" })); await wait(1500); }
   await card("Now try it with your name", "You can change or take down your website at any time");
   await say("Ready when you are");
-  await wait(2800);
+  await quiet();
+  await wait(1500);
   await cdp.send("Page.stopScreencast");
   const end = Date.now() / 1000;
 
@@ -125,8 +155,13 @@ try {
   writeFileSync(join(dir, "list.txt"), `${list}\nfile '${frames.at(-1).file}'\n`);
   mkdirSync("public/help", { recursive: true });
   const run = (args) => { const r = spawnSync(ffmpeg, ["-y", "-loglevel", "error", ...args], { stdio: "inherit" }); if (r.status) throw new Error("ffmpeg failed"); };
-  run(["-f", "concat", "-safe", "0", "-i", join(dir, "list.txt"), "-vf", "fps=25,scale=1280:-2:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-crf", "25", "-preset", "slow", "-tune", "animation", "-movflags", "+faststart", "public/help/how-it-works.mp4"]);
-  run(["-ss", "1", "-i", "public/help/how-it-works.mp4", "-frames:v", "1", "-q:v", "4", "public/help/how-it-works.jpg"]);
+  const length = end - frames[0].at;
+  music(join(dir, "music.wav"), length);
+  // Each line starts with its caption, and the music dips while someone is speaking.
+  const spoken = cues.map((c, i) => `[${i + 2}:a]aresample=44100,adelay=${Math.max(0, Math.round(c.at - frames[0].at * 1000))}:all=1[v${i}]`);
+  const mix = [...spoken, `${cues.map((_, i) => `[v${i}]`).join("")}amix=${cues.length}:normalize=0,apad=whole_dur=${length.toFixed(2)},asplit[voice][key]`, "[1:a]volume=0.32[music]", "[music][key]sidechaincompress=threshold=0.02:ratio=6:attack=60:release=500[low]", "[voice][low]amix=2:normalize=0:duration=first,loudnorm=I=-17:TP=-1.5,aresample=44100[a]"].join(";");
+  run(["-f", "concat", "-safe", "0", "-i", join(dir, "list.txt"), "-i", join(dir, "music.wav"), ...cues.flatMap((c) => ["-i", c.file]), "-filter_complex", mix, "-map", "0:v", "-map", "[a]", "-c:a", "aac", "-b:a", "128k", "-shortest", "-vf", "fps=25,scale=1280:-2:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-crf", "25", "-preset", "slow", "-tune", "animation", "-movflags", "+faststart", "public/help/how-it-works.mp4"]);
+  run(["-ss", "2", "-i", "public/help/how-it-works.mp4", "-frames:v", "1", "-q:v", "4", "public/help/how-it-works.jpg"]);
   console.log(`${frames.length} frames, ${(end - frames[0].at).toFixed(0)} seconds`);
 } finally {
   await browser.close();
