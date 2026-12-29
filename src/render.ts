@@ -1,0 +1,149 @@
+import { html, raw } from "./html.ts";
+import type { Look, Profile } from "./schema.ts";
+import { SITE_CSS } from "./site-css.ts";
+
+const FONTS: Record<Look, string> = {
+  calm: "Figtree:wght@400;500;600;700",
+  bold: "Barlow+Condensed:wght@700;800&family=Barlow:wght@400;500;600",
+  ledger: "Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Source+Sans+3:wght@400;600",
+  warm: "Young+Serif&family=Karla:wght@400;500;700",
+};
+const PAPER: Record<Look, string> = { calm: "#f5f8f8", bold: "#ffffff", ledger: "#ffffff", warm: "#fffdfa" };
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+function luminance(hex: string) {
+  const [r, g, b] = rgb(hex).map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+export function contrast(a: string, b: string) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+/** Text on the accent, and an accent dark enough to be read as text on the page. */
+export function accentColors(accent: string, paper: string) {
+  let text = accent;
+  while (contrast(text, paper) < 5) text = "#" + rgb(text).map((v) => Math.floor(v * 0.9).toString(16).padStart(2, "0")).join("");
+  return { on: contrast(accent, "#ffffff") >= contrast(accent, "#14171a") ? "#ffffff" : "#14171a", text };
+}
+
+const webUrl = (u: string | null | undefined) => (u && /^https?:\/\//i.test(u) ? u : null);
+const out = (href: string, body: unknown, cls = "") => html`<a class="${cls}" href="${href}" target="_blank" rel="noopener">${body}</a>`;
+
+export function renderSite(p: Profile): string {
+  const shown = <T extends { show: boolean }>(items: T[]) => items.filter((i) => i.show);
+  const services = shown(p.services).filter((s) => s.name);
+  const credentials = shown(p.credentials).filter((c) => c.text);
+  const reviews = shown(p.reviews).filter((r) => r.quote);
+  const contacts = shown(p.contacts).filter((c) => c.value);
+  const links = shown(p.links).filter((l) => webUrl(l.url));
+  const rating = p.rating?.show ? p.rating : null;
+  const hours = p.hours.show ? p.hours.rows.filter((h) => h.days && h.time) : [];
+  const about = p.about.filter(Boolean);
+  const first = (t: string) => contacts.find((c) => c.type === t)?.value;
+
+  const address = first("address");
+  const phone = first("phone");
+  const email = first("email");
+  const booking = webUrl(first("booking"));
+  const whatsapp = first("whatsapp")?.replace(/\D/g, "").replace(/^0+/, "");
+  const directions = webUrl(p.mapsUrl) ?? (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.displayName} ${address}`)}` : null);
+
+  const actions = [
+    booking && { label: "Book", href: booking },
+    whatsapp && { label: "WhatsApp", href: `https://wa.me/${whatsapp}` },
+    phone && { label: "Call", href: `tel:${phone.replace(/[^\d+]/g, "")}` },
+    email && { label: "Email", href: `mailto:${email}` },
+    directions && { label: "Directions", href: directions },
+  ].filter((a) => !!a);
+  const main = actions[0];
+  const link = (href: string, body: unknown, cls: string) => (href.startsWith("http") ? out(href, body, cls) : html`<a class="${cls}" href="${href}">${body}</a>`);
+
+  const ratingText = rating && html`<strong>${rating.value}</strong> out of 5${rating.count ? html`, from ${rating.count.toLocaleString("en")} reviews` : ""} on ${rating.sourceName}`;
+  const glance = [
+    rating && html`<div><dt>Rated</dt><dd>${ratingText}</dd></div>`,
+    address && html`<div><dt>Find us</dt><dd>${address}</dd></div>`,
+    phone && html`<div><dt>Call</dt><dd>${phone}</dd></div>`,
+    credentials[0] && html`<div><dt>Background</dt><dd>${credentials[0].text}</dd></div>`,
+  ].filter(Boolean);
+
+  const nav = [
+    services.length && ["services", p.servicesTitle],
+    (about.length || credentials.length) && ["about", "About"],
+    reviews.length && ["reviews", "Reviews"],
+    ["contact", "Contact"],
+  ].filter((n) => Array.isArray(n)) as [string, string][];
+
+  const paper = PAPER[p.look];
+  const color = accentColors(p.accent, paper);
+  const description = (about[0] ?? p.headline).slice(0, 155);
+  const schemaOrg = JSON.stringify({
+    "@context": "https://schema.org", "@type": "LocalBusiness", name: p.displayName, description,
+    ...(address && { address }), ...(phone && { telephone: phone }), ...(email && { email }),
+    ...(links.length && { sameAs: links.map((l) => l.url) }),
+  }).replace(/</g, "\\u003c");
+
+  return html`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${p.displayName}${p.profession ? ` | ${p.profession}` : ""}</title>
+<meta name="description" content="${description}">
+<meta property="og:title" content="${p.displayName}">
+<meta property="og:description" content="${description}">
+<meta name="theme-color" content="${p.accent}">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${raw(FONTS[p.look])}&display=swap">
+<style>:root{--accent:${p.accent};--on-accent:${color.on};--accent-text:${color.text};--paper:${paper}}${raw(SITE_CSS)}</style>
+<script type="application/ld+json">${raw(schemaOrg)}</script>
+</head>
+<body class="${p.look}">
+<header class="top wrap">
+  <a class="name" href="#top">${p.displayName}</a>
+  <nav>${nav.map(([id, label]) => html`<a href="#${id}">${label}</a>`)}</nav>
+</header>
+<main id="top">
+  <section class="hero"><div class="wrap">
+    <div class="pitch">
+      ${p.profession && html`<p class="role">${p.profession}</p>`}
+      <h1>${p.headline || p.displayName}</h1>
+      ${main && html`<p class="actions">${link(main.href, p.ctaLabel, "button")}${actions[1] && link(actions[1].href, actions[1].label, "button quiet")}</p>`}
+      ${p.photo && ratingText && html`<p class="rated">${ratingText}</p>`}
+    </div>
+    ${p.photo ? html`<img class="portrait" src="${p.photo}" alt="${p.displayName}">` : glance.length > 0 && html`<dl class="glance">${glance}</dl>`}
+  </div></section>
+
+  ${services.length > 0 && html`<section id="services" class="services"><div class="wrap">
+    <h2>${p.servicesTitle}</h2>
+    <ul>${services.map((s) => html`<li><h3>${s.name}</h3>${s.description && html`<p>${s.description}</p>`}</li>`)}</ul>
+  </div></section>`}
+
+  ${(about.length > 0 || credentials.length > 0) && html`<section id="about" class="about"><div class="wrap">
+    <h2>About ${p.displayName}</h2>
+    <div class="prose">${about.map((t) => html`<p>${t}</p>`)}</div>
+    ${credentials.length > 0 && html`<ul class="credentials">${credentials.map((c) => html`<li>${c.text}</li>`)}</ul>`}
+  </div></section>`}
+
+  ${p.gallery.length > 0 && html`<section class="gallery"><div class="wrap">${p.gallery.map((g) => html`<img src="${g}" alt="" loading="lazy">`)}</div></section>`}
+
+  ${reviews.length > 0 && html`<section id="reviews" class="reviews"><div class="wrap">
+    <h2>What people say</h2>
+    <div class="quotes">${reviews.map((r) => html`<figure><blockquote>${r.quote}</blockquote><figcaption>${r.author}${r.sourceName && html`, on ${webUrl(r.source) ? out(r.source!, r.sourceName) : r.sourceName}`}</figcaption></figure>`)}</div>
+  </div></section>`}
+
+  <section id="contact" class="contact"><div class="wrap">
+    <div>
+      <h2>${p.ctaLabel}</h2>
+      ${address && html`<p>${address}</p>`}
+      ${phone && html`<p>${phone}</p>`}
+      ${email && html`<p>${email}</p>`}
+      <p class="actions">${actions.map((a) => link(a.href, a.label, "button"))}</p>
+    </div>
+    ${hours.length > 0 && html`<div><h3>Opening hours</h3><table>${hours.map((h) => html`<tr><th scope="row">${h.days}</th><td>${h.time}</td></tr>`)}</table></div>`}
+  </div></section>
+</main>
+<footer class="wrap"><p>${p.displayName}</p>${links.length > 0 && html`<p class="links">${links.map((l) => out(l.url, l.label))}</p>`}</footer>
+${actions.length > 0 && html`<div class="bar">${actions.slice(0, 3).map((a) => link(a.href, a.label, ""))}</div>`}
+</body>
+</html>`.toString();
+}

@@ -1,0 +1,24 @@
+version: 1
+name: portfolio-builder
+runtime: node22
+size: small
+
+build:
+  install: npm ci --omit=dev   # no build step: Node runs the TypeScript files directly
+
+services:
+  web:
+    start: node src/server.ts
+    port: 3000
+    healthcheck: /health
+
+env:
+  NODE_ENV: production
+  DB_PATH: /srv/app/data/app.db   # this folder survives deploys
+  LLM_BASE_URL: https://integrate.api.nvidia.com/v1
+  LLM_MODEL: thinkingmachines/inkling-2-mini
+
+secrets:
+  - LLM_API_KEY
+  - TAVILY_API_KEY
+  - ACCESS_PASSWORD   # asked for before the builder opens

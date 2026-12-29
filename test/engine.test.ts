@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import OpenAI from "openai";
+import { makeEngine } from "../src/engine.ts";
+import { ground } from "../src/ground.ts";
+import { makeLlm, type Send } from "../src/llm.ts";
+import { toPlace } from "../src/places.ts";
+import type { Draft } from "../src/schema.ts";
+import { TavilyAccountError, type Web } from "../src/tavily.ts";
+
+const draft: Draft = {
+  displayName: "Asha Rao", profession: "Dentist", category: "health", headline: "Calm care", about: ["Text"], servicesTitle: "Treatments", ctaLabel: "Book",
+  services: [{ name: "Cleaning", description: "", source: "https://www.practo.com/asha/" }, { name: "Implants", description: "", source: "https://invented.example/x" }, { name: "Braces", description: "", source: null }],
+  suggestedServices: [], credentials: [],
+  reviews: [
+    { quote: "Very gentle, and on time!", author: "R", sourceName: "Practo", source: "https://practo.com/asha" },
+    { quote: "She changed my life", author: "S", sourceName: "Practo", source: "https://practo.com/asha" },
+  ],
+  rating: { value: 4.6, count: 10, sourceName: "Practo", source: "https://practo.com/asha" },
+  contacts: [{ type: "phone", value: "098765 43210", source: "https://practo.com/asha" }],
+  hours: [], hoursSource: null, links: [{ label: "Mine", url: "https://instagram.com/asha" }, { label: "Bad", url: "javascript:alert(1)" }], gaps: [],
+};
+const evidence = { urls: new Set(["https://practo.com/asha"]), text: "Reviews: “Very gentle and on time” said R." };
+
+test("only claims from pages really read are shown", () => {
+  const p = ground(draft, evidence, null, ["https://www.instagram.com/asha/"]);
+  assert.deepEqual(p.services.map((s) => s.show), [true, false, false]);
+  assert.deepEqual(p.reviews.map((r) => r.show), [true, false], "a review that is not on the page is hidden");
+  assert.deepEqual(p.links.map((l) => [l.url, l.show]), [["https://instagram.com/asha", true]]);
+  assert.equal(p.look, "calm");
+});
+
+test("Google listing data wins over the model and phone numbers are not repeated", () => {
+  const place = toPlace({
+    id: "abc", displayName: { text: "Asha" }, formattedAddress: "Baner, Pune", googleMapsUri: "https://maps.google.com/?cid=1", internationalPhoneNumber: "+91 98765 43210",
+    rating: 4.9, userRatingCount: 300, regularOpeningHours: { weekdayDescriptions: ["Monday: 10:00 AM – 7:00 PM"] },
+    reviews: [{ originalText: { text: "Great" }, authorAttribution: { displayName: "K" } }, { rating: 5 }],
+  });
+  const p = ground(draft, evidence, place, []);
+  assert.equal(p.rating?.value, 4.9);
+  assert.deepEqual(p.contacts.map((c) => c.value), ["+91 98765 43210", "Baner, Pune"]);
+  assert.deepEqual(p.hours.rows, [{ days: "Monday", time: "10:00 AM – 7:00 PM" }]);
+  assert.equal(p.reviews[0]?.author, "K");
+});
+
+type Reply = Awaited<ReturnType<Send>>;
+const say = (content: string, finish_reason = "stop") => ({ choices: [{ finish_reason, message: { role: "assistant", content } }] }) as unknown as Reply;
+const call = (...calls: [string, unknown][]) => ({ choices: [{ finish_reason: "tool_calls", message: { role: "assistant", content: null, extra: "keep me",
+  tool_calls: calls.map(([name, input], i) => ({ id: `t${i}`, type: "function", function: { name, arguments: typeof input === "string" ? input : JSON.stringify(input) } })) } }] }) as unknown as Reply;
+const page = { url: "https://practo.com/asha", title: "Asha", text: evidence.text };
+const working: Web = { search: async () => [page], read: async () => ({ pages: [page], failed: [] }) };
+const fake = (replies: (Reply | Error)[], web: Web = working) => {
+  const sent: any[] = [];
+  const send: Send = async (params) => { sent.push(structuredClone(params)); const r = replies.shift()!; if (r instanceof Error) throw r; return r; };
+  return { sent, engine: makeEngine(makeLlm(send, web)) };
+};
+const input = { name: "Asha Rao", domain: "dentist", place: "Pune", links: [] };
+const candidate = { name: "Asha Rao", profession: "Dentist", place: "Pune", summary: "", links: ["https://practo.com/asha"], placeId: null };
+const search: [string, unknown] = ["web_search", { query: "Asha Rao dentist" }];
+const read: [string, unknown] = ["read_pages", { urls: ["https://practo.com/asha"] }];
+const nobody = '{"candidates":[]}';
+
+test("identify answers every tool call and drops unknown listing ids", async () => {
+  const { sent, engine } = fake([call(search, read, ["web_search", "{broken"]), say("notes"), say(JSON.stringify({ candidates: [{ ...candidate, placeId: "made-up" }] }))]);
+  const steps: string[] = [];
+  const found = await engine.identify(input, (s) => steps.push(s));
+  assert.equal(found[0]?.placeId, null);
+  const added = sent[1].messages.slice(2);
+  assert.equal(added[0].extra, "keep me", "provider data is returned untouched");
+  assert.deepEqual(added.slice(1).map((m: any) => [m.tool_call_id, m.content.startsWith("Error")]), [["t0", false], ["t1", false], ["t2", true]]);
+  assert.equal(sent[2].tools, undefined);
+  assert.ok(steps.includes("Reading practo.com"));
+});
+
+test("search limits are enforced", async () => {
+  let calls = 0;
+  const { engine } = fake([call(...Array.from({ length: 9 }, () => search)), say("notes"), say(nobody)], { ...working, search: async () => { calls++; return []; } });
+  await engine.identify(input, () => {});
+  assert.equal(calls, 6);
+});
+
+test("a search outage or bad key is reported, not shown as nobody found", async () => {
+  const failing = (e: Error): Web => ({ ...working, search: async () => { throw e; } });
+  const run = (e: Error) => fake([call(search), say("notes"), say(nobody)], failing(e)).engine.identify(input, () => {});
+  await assert.rejects(run(new Error("Tavily 500")), /Tavily 500/);
+  await assert.rejects(run(new TavilyAccountError("bad key")), TavilyAccountError);
+});
+
+test("build checks the written draft against pages Tavily returned", async () => {
+  const { engine } = fake([call(read), say("notes"), say(JSON.stringify(draft))]);
+  const p = await engine.build(input, candidate, () => {});
+  assert.deepEqual(p.reviews.map((r) => r.show), [true, false]);
+  assert.deepEqual(p.services.map((s) => s.show), [true, false, false]);
+});
+
+test("JSON works without schema support, inside code fences, and after one correction", async () => {
+  const unsupported = new OpenAI.BadRequestError(400, {}, "response_format not supported", new Headers());
+  const { sent, engine } = fake([say("notes"), unsupported, say('{"wrong":1}'), say("```json\n" + nobody + "\n```")]);
+  assert.deepEqual(await engine.identify(input, () => {}), []);
+  assert.deepEqual(sent.slice(1).map((s) => s.response_format.type), ["json_schema", "json_object", "json_object"]);
+});
+
+test("without a confirmed match nothing is researched", async () => {
+  const { sent, engine } = fake([say(JSON.stringify(draft))]);
+  const p = await engine.build(input, null, () => {});
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].tools, undefined);
+  assert.ok([...p.services, ...p.reviews, ...p.contacts, ...p.links].every((i) => !i.show));
+});
+
+test("a blocked or cut-off reply is an error, not a website", async () => {
+  for (const reason of ["content_filter", "length"]) await assert.rejects(fake([say("", reason)]).engine.identify(input, () => {}), new RegExp(reason));
+});
