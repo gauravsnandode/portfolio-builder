@@ -8,13 +8,14 @@ import OpenAI from "openai";
 import type { AppEnv, Auth } from "./auth.ts";
 import type { Engine } from "./engine.ts";
 import { SetupError } from "./llm.ts";
+import { photoUrl } from "./places.ts";
 import { renderSite } from "./render.ts";
 import { Input, Profile } from "./schema.ts";
 import type { Project, Store } from "./store.ts";
 import { TavilyAccountError } from "./tavily.ts";
 
-const SITE_CSP = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
-const APP_CSP = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'";
+const SITE_CSP = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com; frame-src https://www.google.com https://maps.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+const APP_CSP = "default-src 'self'; img-src 'self' data: https://*.googleusercontent.com; frame-ancestors 'none'; base-uri 'none'";
 const MAX_JOBS = 3;
 const body = async (c: Context): Promise<Record<string, unknown>> => ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
 
@@ -108,12 +109,21 @@ export function createApp(store: Store, engine: Engine, { demo = false, auth }: 
     if (!p?.profile) return c.json({ error: "Not found" }, 404);
     const profile = Profile.safeParse(await c.req.json().catch(() => null));
     if (!profile.success) return c.json({ error: `Please check: ${profile.error.issues[0]?.path.join(" ")}` }, 400);
-    store.save({ ...p, profile: profile.data });
+    store.save({ ...p, profile: { ...profile.data, placeId: p.profile.placeId ?? null } }); // the listing itself cannot be swapped
     return c.json({ ok: true });
   });
 
   const page = (c: Context, body: string) => { c.header("content-security-policy", SITE_CSP); return c.html(body); };
-  app.get("/api/projects/:id/preview", (c) => { const p = own(c); return p?.profile ? page(c, renderSite(p.profile)) : c.notFound(); });
+  app.get("/api/projects/:id/preview", (c) => { const p = own(c); return p?.profile ? page(c, renderSite(p.profile, "photo/")) : c.notFound(); });
+  const BLANK = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+  /** Sends the browser to the owner's photo on Google, or a clear pixel if it is gone. */
+  const photo = async (c: Context, p: Project | null) => {
+    const url = p?.profile?.placeId ? await photoUrl(p.profile.placeId, Number(c.req.param("n"))).catch((e) => { console.error("[places]", e); return null; }) : null;
+    c.header("cache-control", "no-store");
+    return url ? c.redirect(url) : c.body(BLANK, 200, { "content-type": "image/gif" });
+  };
+  app.get("/api/projects/:id/photo/:n{[01]}", (c) => photo(c, own(c)));
+  app.get("/s/:slug/photo/:n{[01]}", (c) => photo(c, store.published(c.req.param("slug"))));
   app.get("/api/projects/:id/download", (c) => {
     const p = own(c);
     if (!p?.profile) return c.notFound();
@@ -126,7 +136,7 @@ export function createApp(store: Store, engine: Engine, { demo = false, auth }: 
     if (!p?.profile) return c.json({ error: "Not found" }, 404);
     const { consent } = await body(c);
     if (consent !== true) return c.json({ error: "Please confirm this is you, or that you have permission." }, 400);
-    const slug = store.publish(p, renderSite(p.profile));
+    const slug = store.publish(p, (address) => renderSite(p.profile!, `/s/${encodeURIComponent(address)}/photo/`));
     store.save({ ...p, slug });
     return c.json({ url: `/s/${encodeURIComponent(slug)}` });
   });

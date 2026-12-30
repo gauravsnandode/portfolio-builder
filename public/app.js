@@ -60,13 +60,15 @@ function askWho(input = {}, message = "") {
   },
   el("p", { className: "sentence" },
     el("label", {}, "I'm ", field("name", "Your name or business name", "your name", true)), " ",
-    el("label", {}, "and I work as a ", field("domain", "What you do (optional)", "dentist, trainer…")), " ",
+    el("label", {}, "and I work as a ", field("domain", "What you do (optional)", "dentist, doctor…")), " ",
     el("label", {}, "in ", field("place", "Your city or area (optional)", "city or area"))),
-  el("p", { className: "hint" }, "Only your name is needed. Your work and city help us tell you apart from people who share it."),
+  el("p", { className: "chips", role: "group", "aria-label": "Common kinds of work" }, ["Dentist", "Doctor", "Physiotherapist", "Gym trainer"].map((w) =>
+    el("button", { type: "button", onclick: () => { form.elements.domain.value = w.toLowerCase(); form.dispatchEvent(new Event("input")); form.elements[form.elements.name.value ? "place" : "name"].focus(); } }, w))),
+  el("p", { className: "hint" }, "Only your name is needed. Work and city help us find the right person."),
   el("details", { open: Boolean(input.links?.length) }, el("summary", {}, "Add your own links (optional, makes the result much better)"),
     el("label", { className: "field", htmlFor: "links" }, el("span", {}, "Instagram, Facebook, Google Maps, Practo or your old website, one per line"), links)),
   el("div", { className: "row" }, button), error);
-  const video = el("div", { className: "video" }, el("video", { src: "/help/how-it-works.mp4?v=3", poster: "/help/how-it-works.jpg?v=3", controls: true, preload: "none", playsInline: true, "aria-label": "Video: type your name, pick your match, check the website, then publish" }));
+  const video = el("div", { className: "video" }, el("video", { src: "/help/how-it-works.mp4?v=4", poster: "/help/how-it-works.jpg?v=4", controls: true, preload: "none", playsInline: true, "aria-label": "Video: type your name, pick your match, check the website, then publish" }));
   // The patchwork around the video follows what is typed, like the finished website will.
   const quilt = el("div", { className: "quilt" }, video);
   let drawn = "", timer;
@@ -129,7 +131,7 @@ const CONTACTS = { phone: "Phone", whatsapp: "WhatsApp number, with country code
 function edit(p) {
   const d = p.profile;
   const status = el("p", { className: "status", role: "status" });
-  const frame = el("iframe", { title: "Preview of your website", sandbox: "allow-same-origin allow-popups", src: `/api/projects/${p.id}/preview` });
+  const frame = el("iframe", { title: "Preview of your website", sandbox: "allow-same-origin allow-popups allow-scripts", src: `/api/projects/${p.id}/preview` });
   let timer, saving = Promise.resolve(), unsaved = false;
 
   function save() {
@@ -184,7 +186,7 @@ function edit(p) {
     try { await onpick(await Promise.all([...e.target.files].map(shrink))); drawPhotos(); changed(); } catch { status.textContent = "We could not read that photo. Try a JPG or PNG."; }
   } }));
   function drawPhotos() {
-    photos.replaceChildren(el("h2", {}, "Photos"), el("p", { className: "hint" }, "We don't copy photos from the internet, because they may belong to someone else. Add your own."),
+    photos.replaceChildren(el("h2", {}, "Photos"), el("p", { className: "hint" }, "Add your own. Apart from photos you put on your Google Maps listing, we never take photos from the internet, because they may belong to someone else."),
       ...(d.photo ? [el("div", { className: "thumbs" }, el("div", {}, el("img", { src: d.photo, alt: "Your main photo" }), el("button", { className: "link", onclick: () => { d.photo = null; drawPhotos(); changed(); } }, "Remove")))] : []),
       upload("Main photo of you or your place", async ([img]) => { d.photo = img ?? d.photo; }),
       ...(d.gallery.length ? [el("div", { className: "thumbs" }, d.gallery.map((g, i) => el("div", {}, el("img", { src: g, alt: `Photo ${i + 1}` }), el("button", { className: "link", onclick: () => { d.gallery.splice(i, 1); drawPhotos(); changed(); } }, "Remove"))))] : []),
@@ -224,6 +226,7 @@ function edit(p) {
     hoursSection(),
     list("Links", d.links, (l) => [input("Label", l, "label", { max: 80 }), input("Address", l, "url", { max: 2000 })], { add: "Add a link", blank: { label: "", url: "https://" } }),
     photos,
+    fromGoogle(),
     el("section", {}, el("h2", {}, "Look"),
       el("div", { className: "looks" }, Object.entries(LOOKS).map(([k, v]) => el("label", {}, el("input", { type: "radio", name: "look", checked: d.look === k, onchange: () => { d.look = k; changed(); } }), patch(el("div", { className: `mini ${k}` }), { name: d.displayName, category: d.category, profession: d.profession, accent: d.accent, count: 4, columns: 4 }), v))),
       el("label", { className: "field" }, el("span", {}, "Colour"), el("input", { type: "color", value: d.accent, oninput: (e) => { d.accent = e.target.value; panel.querySelectorAll(".mini").forEach((m) => m.style.setProperty("--accent", d.accent)); changed(); } }))),
@@ -235,6 +238,15 @@ function edit(p) {
       publishing, result),
     el("div", { className: "row" }, el("button", { className: "link", onclick: () => restart(p.input) }, "Start again"),
       el("button", { className: "link", onclick: async () => { if (confirm("Delete this website and everything we collected? This can't be undone.")) { try { await api(`projects/${p.id}`, "DELETE"); unsaved = false; restart(); } catch (e) { publishing.textContent = e.message; } } } }, "Delete everything")));
+
+  /** The map, and photos the business itself put on Google Maps. */
+  function fromGoogle() {
+    const tick = (label, on, set) => el("label", { className: "check field" }, el("input", { type: "checkbox", checked: on, onchange: (e) => { set(e.target.checked); changed(); } }), label);
+    return el("section", {}, el("h2", {}, "Google Maps"),
+      tick("Show a map of your address", d.showMap ?? true, (v) => { d.showMap = v; }),
+      (d.googlePhotos ?? []).length ? el("div", { className: "thumbs" }, d.googlePhotos.map((g, n) => el("div", {}, el("img", { src: `/api/projects/${p.id}/photo/${n}`, alt: `Your Google Maps photo ${n + 1}` }), tick("Show", g.show, (v) => { g.show = v; }))))
+        : el("p", { className: "hint field" }, "Photos you have added to your Google Maps listing appear here when we can find them."));
+  }
 
   function hoursSection() {
     const text = { rows: d.hours.rows.map((r) => `${r.days}: ${r.time}`).join("\n") };

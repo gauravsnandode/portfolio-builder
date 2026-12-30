@@ -73,6 +73,10 @@ export const Profile = z.object({
   hours: z.object({ rows: z.array(z.object({ days: s(60), time: s(120) })).max(14), ...item }),
   links: z.array(z.object({ label: s(80), url: s(2000), ...item })).max(16),
   mapsUrl: s(2000).nullable(),
+  /** Google's id for the business. Its photos are loaded from Google on each view, never stored. */
+  placeId: s(300).nullable().default(null),
+  showMap: z.boolean().default(true),
+  googlePhotos: z.array(z.object({ author: s(200), authorUrl: s(2000), show: z.boolean() })).max(2).default([]),
   photo: image.nullable(),
   gallery: z.array(image).max(6),
   gaps: z.array(s(300)).max(12),

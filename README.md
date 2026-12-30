@@ -48,8 +48,11 @@ The help video on the first screen is recorded from demo mode by `scripts/record
 
 - Instagram, Facebook and Google Maps often block automated reading. A Google key covers Maps; for social
   profiles we usually get only what search engines show.
-- Google limits how long Places content may be stored and how it is credited. A published page keeps a copy of
-  reviews and ratings, so read the Places policies before launching, and plan to refresh or load that data live.
+- With `GOOGLE_MAPS_API_KEY` set, a confirmed listing gives the rating, up to five reviews (three shown) and up to two photos
+  that are credited to the business itself. Photos are looked up on Google at every view, because they may not be stored.
+- Google's rules also forbid storing reviews and ratings, yet a published page keeps a copy of them. That is acceptable
+  only for a demo: load them live, the way photos are, before launching.
+- The map is Google's free embed, placed by address. Visitors' browsers contact Google to load it.
 - Token use for every request is printed to the server log as `[llm] …`, and Tavily searches and page reads as `[tavily] …`.
 
 ## Before putting it on the public internet

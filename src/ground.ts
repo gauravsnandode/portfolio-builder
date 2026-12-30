@@ -37,7 +37,7 @@ export function ground(draft: Draft, evidence: Evidence, place: Place | null, ow
   };
   const fromPlace = { source: place?.mapsUrl || null, checked: true, show: true };
 
-  const reviews = draft.reviews.map((r) => {
+  let reviews = draft.reviews.map((r) => {
     const quote = normText(r.quote);
     return { ...r, ...mark(r.source, quote.length > 0 && pageText.includes(quote)) };
   });
@@ -47,8 +47,14 @@ export function ground(draft: Draft, evidence: Evidence, place: Place | null, ow
   let hours: Profile["hours"] = { rows: draft.hours.slice(0, 14), ...mark(draft.hoursSource) };
 
   if (place) {
-    reviews.unshift(...place.reviews.map((r) => ({ quote: r.quote, author: r.author, sourceName: "Google", ...fromPlace, source: r.url || fromPlace.source })));
-    if (place.rating !== null) rating = { value: place.rating, count: place.ratingCount, sourceName: "Google", ...fromPlace };
+    // The first three good reviews, in Google's order, are shown. The owner can switch on the others.
+    const top = place.reviews.filter((r) => r.stars >= 4).slice(0, 3);
+    const quotes = new Set(place.reviews.map((r) => normText(r.quote)));
+    reviews = [
+      ...place.reviews.map((r) => ({ quote: r.quote, author: r.author, sourceName: "Google Maps", ...fromPlace, source: r.url || fromPlace.source, show: top.includes(r) })),
+      ...reviews.filter((r) => !quotes.has(normText(r.quote))),
+    ];
+    if (place.rating !== null) rating = { value: place.rating, count: place.ratingCount, sourceName: "Google Maps", ...fromPlace };
     if (place.hours.length) hours = { rows: place.hours, ...fromPlace };
     const digits = (v: string) => v.replace(/\D/g, "").slice(-10);
     const add = (type: "phone" | "address", value: string | null) => {
@@ -84,6 +90,9 @@ export function ground(draft: Draft, evidence: Evidence, place: Place | null, ow
       return { label: cut(l.label, 80), url: l.url, source: l.url, checked, show: checked };
     }),
     mapsUrl: place?.mapsUrl || null,
+    placeId: place?.id ?? null,
+    showMap: true,
+    googlePhotos: (place?.photos ?? []).map((x) => ({ author: cut(x.author, 200), authorUrl: cut(x.authorUrl, 2000), show: true })),
     photo: null,
     gallery: [],
     gaps: draft.gaps.slice(0, 12).map((g) => cut(g, 300)),

@@ -33,6 +33,7 @@ nav a:hover{border-color:var(--accent)}
 .corner1>.tile:first-child{grid-area:1/3/3/5}
 .corner2>.tile:first-child{grid-area:3/1/5/3}
 .corner3>.tile:first-child{grid-area:2/2/4/4}
+.patchwork>img,.where img{background:var(--accent)}
 .patchwork>img{grid-area:1/1/4/4;width:100%;height:100%;aspect-ratio:1;object-fit:cover}
 .corner1>img,.corner3>img{grid-area:1/2/4/5}
 .patchwork .tile{border-radius:var(--tile,0);transition:rotate .5s cubic-bezier(.3,1.4,.5,1)}
@@ -45,7 +46,13 @@ nav a:hover{border-color:var(--accent)}
 .facts dd{margin:.15rem 0 0}
 .facts .score strong{font:700 3.2rem/1 var(--display);margin-right:.35rem;vertical-align:-.08em}
 
-.services,.about,.reviews,.gallery,.contact{padding-block:clamp(4rem,9vw,7.5rem)}
+.credit{margin-top:.6rem;font-size:.9rem}
+.credit a{color:inherit}
+.find h2{margin-bottom:1.5rem}
+.where{display:grid;gap:1.25rem}
+.where iframe{border:0;width:100%;height:clamp(20rem,55vh,30rem);background:var(--tint);border-radius:var(--panel,0)}
+.where img{width:100%;height:clamp(20rem,55vh,30rem);object-fit:cover;border-radius:var(--panel,0)}
+.services,.about,.reviews,.gallery,.find,.contact{padding-block:clamp(4rem,9vw,7.5rem)}
 .services li p{max-width:60ch;margin-top:.5rem}
 .prose{max-width:62ch}
 .prose p+p{margin-top:1rem}
@@ -79,6 +86,7 @@ footer{display:flex;flex-wrap:wrap;gap:.5rem 2rem;justify-content:space-between;
 .links{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem}
 .bar{display:none}
 @media(min-width:800px){
+  .where:has(iframe+div){grid-template-columns:1.6fr 1fr}
   .hero .wrap{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
   .about .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:0 4rem}
   .about h2{grid-row:1/3}
@@ -103,7 +111,7 @@ footer{display:flex;flex-wrap:wrap;gap:.5rem 2rem;justify-content:space-between;
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.button,.patchwork .tile{transition:none}.patchwork .tile:hover{rotate:none}}
 
 /* calm: clinics and teachers. Rounded tiles with air between them, services as blocks of colour. */
-.calm{--display:Gabarito,system-ui,sans-serif;--body:Figtree,system-ui,sans-serif;--round:3rem;--tile:22%;--gap:.6rem;--lead-weight:500}
+.calm{--display:Gabarito,system-ui,sans-serif;--body:Figtree,system-ui,sans-serif;--round:3rem;--tile:22%;--gap:.6rem;--panel:1.75rem;--lead-weight:500}
 .calm h1,.calm h2{font-weight:700;letter-spacing:-.02em}
 .calm h3,.calm .name{font-weight:700}
 .calm .role{color:var(--accent-text)}
@@ -145,7 +153,7 @@ footer{display:flex;flex-wrap:wrap;gap:.5rem 2rem;justify-content:space-between;
 .bold .lead blockquote{text-transform:uppercase;font-size:clamp(2.6rem,7vw,6rem);line-height:.95}
 .bold .contact{background:#14171a}
 .bold .contact h2{font-size:clamp(3.4rem,11vw,9rem)}
-@media(min-width:800px){.bold .services li{grid-template-columns:1.3fr 1fr}.bold .hero .wrap{align-items:stretch}.bold .pitch{align-self:center}.bold .patchwork{align-self:center;margin-right:calc((100% + 4rem)*-.12)}}
+@media(min-width:800px){.bold .services li{grid-template-columns:1.3fr 1fr}.bold .hero .wrap{align-items:stretch}.bold .pitch{align-self:center}.bold .art{align-self:center;margin-right:calc((100% + 4rem)*-.12)}}
 
 /* ledger: accountants and lawyers. A frieze across the front, then ruled entries like a well-kept book. */
 .ledger{--display:"Source Serif 4",Georgia,serif;--body:"Source Sans 3",system-ui,sans-serif;--round:0;--lead-weight:400}
@@ -177,6 +185,7 @@ footer{display:flex;flex-wrap:wrap;gap:.5rem 2rem;justify-content:space-between;
 .warm h1,.warm h2,.warm h3{font-weight:400}
 .warm .top{position:relative;z-index:1}
 .warm .hero{background:var(--tint);margin-top:-5rem;padding-block:clamp(7rem,10vw,9rem) clamp(3rem,6vw,5rem)}
+.warm{--panel:1.75rem}
 .warm .role{color:var(--deep)}
 .warm .patchwork{border-radius:50vw 50vw 0 0;overflow:hidden}
 .warm .facts{background:var(--accent);color:var(--on-accent)}

@@ -17,10 +17,17 @@ const tooth = p("M25 18c9-7 17 1 25 1s16-8 25-1c12 9 7 28 2 38-4 10-4 28-12 28-8
 const bolt = p("M60 6 20 56h24l-6 38 42-54H54Z");
 const sun = p(star(12, 44, 31)) + c(50, 50, 18, "G");
 
+const plus = r(37, 14, 26, 72, "F", 6) + r(14, 37, 72, 26, "F", 6);
+const pulse = p("M4 54h24l10-28 16 52 11-24h31", "S");
+const smile = c(50, 50, 40) + c(37, 40, 5, "B") + c(63, 40, 5, "B") + p("M28 54a22 22 0 0 0 44 0Z", "B");
+const stethoscope = p("M20 12v22a19 19 0 0 0 38 0V12", "S") + p("M39 53v10a21 21 0 0 0 42 0v-9", "S") + c(81, 44, 10, "G");
+const stretch = c(27, 22, 10, "G") + p("M32 40 54 60H88M54 60 30 88M34 42 66 28", "S");
+
 const SETS = {
-  health: [heart, r(37, 14, 26, 72, "F", 6) + r(14, 37, 72, 26, "F", 6), p("M4 54h24l10-28 16 52 11-24h31", "S"), c(50, 50, 42) + c(50, 50, 28, "B") + c(50, 50, 14, "G"),
-    c(50, 50, 40) + c(37, 40, 5, "B") + c(63, 40, 5, "B") + p("M28 54a22 22 0 0 0 44 0Z", "B"), leaf],
-  dental: [tooth, c(50, 50, 40) + c(37, 40, 5, "B") + c(63, 40, 5, "B") + p("M28 54a22 22 0 0 0 44 0Z", "B"), tooth.replace("F", "G"), heart, r(37, 14, 26, 72, "F", 6) + r(14, 37, 72, 26, "F", 6), p("M50 8c19 27 29 38 29 54a29 29 0 0 1-58 0c0-16 10-27 29-54Z")],
+  health: [heart, plus, pulse, c(50, 50, 42) + c(50, 50, 28, "B") + c(50, 50, 14, "G"), smile, leaf],
+  doctor: [stethoscope, heart, `<g transform="rotate(-45 50 50)">${r(12, 32, 76, 36, "F", 18)}${p("M50 32h20a18 18 0 0 1 0 36H50Z", "G")}</g>`, plus, pulse, p("M35 32V18h30v14", "S") + r(10, 32, 80, 54, "F", 8) + r(44, 42, 12, 34, "B") + r(33, 53, 34, 12, "B")],
+  physio: [stretch, [12, 27, 42, 57, 72].map((y, i) => r(26 + [0, 6, 9, 5, -2][i], y, 38, 11, i % 2 ? "G" : "F", 5.5)).join(""), `<g transform="rotate(45 50 50)">${r(24, 42, 52, 16)}${c(22, 40, 11)}${c(22, 60, 11)}${c(78, 40, 11)}${c(78, 60, 11)}</g>`, c(50, 50, 42) + p("M22 24c24 14 24 38 0 52M78 24c-24 14-24 38 0 52", "Y"), heart, p("M22 88V40a28 28 0 0 1 56 0v48", "S") + r(12, 74, 20, 16, "G", 4) + r(68, 74, 20, 16, "G", 4)],
+  dental: [tooth, smile, tooth.replace("F", "G"), heart, plus, p("M50 8c19 27 29 38 29 54a29 29 0 0 1-58 0c0-16 10-27 29-54Z")],
   fitness: [c(50, 50, 43) + c(50, 50, 32, "B") + c(50, 50, 24) + c(50, 50, 7, "B"), r(28, 44, 44, 12, "G") + r(15, 22, 15, 56, "F", 3) + r(70, 22, 15, 56, "F", 3) + r(6, 35, 8, 30, "F", 2) + r(86, 35, 8, 30, "F", 2),
     p("M32 46C20 8 80 8 68 46", "S") + c(50, 63, 27), p("M16 50 50 20l34 30M16 82l34-30 34 30", "S"), r(43, 6, 14, 14, "G") + c(50, 57, 36) + c(50, 57, 26, "B") + p("M50 57V40", "S"), bolt],
   finance: [r(16, 70, 62, 15, "F", 7) + r(24, 52, 62, 15, "G", 7) + r(14, 34, 62, 15, "F", 7) + r(22, 16, 62, 15, "G", 7),
@@ -56,8 +63,10 @@ const WORDS = [
   ["fitness", /gym|fitness|train(er|ing)|coach|yoga|sport|pilates|zumba|crossfit|martial|swim/i], ["finance", /account|financ|\btax|audit|\bca\b|gst|bookkeep|insur|invest|bank/i], ["legal", /law|legal|advocate|attorney|notary|solicitor/i],
   ["beauty", /salon|beaut|hair|barber|make.?up|nail|spa\b|tattoo|stylist|mehndi/i], ["food", /bak(er|ing)|cake|food|chef|cook|caf[eé]|coffee|restaurant|cater|kitchen|tiffin|sweets?\b|juice/i],
   ["education", /teach|tutor|school|class|professor|music|dance|academy|lesson/i], ["trades", /plumb|electric|carpent|mechanic|paint|build(er|ing)|contract|repair|garage|weld|clean|interior/i],
-  ["health", /dent|doctor|clinic|physio|health|medic|therap|nurse|diet|nutrition|\bdr\b|surgeon|vet\b|pharma|optic/i],
+  ["health", /dent|doctor|clinic|physio|health|medic|therap|nurse|diet|nutrition|\bdr\b|surgeon|physician|p(?:a)?ediatric|gyna?ec|cardio|dermat|orthop|rehab|chiropract|vet\b|pharma|optic/i],
 ];
+/** Health work with drawings of its own. The first drawing always leads. */
+const CARE = { dental: /dent|orthodon/i, physio: /physio|rehab|chiropract|osteopath/i, doctor: /doctor|physician|surgeon|\bdr\b|\bgp\b|mbbs|p(a)?ediatric|gyna?ec|cardio|dermat|orthop/i };
 /** The trade that a few typed words point to, or null. */
 export const guess = (text) => WORDS.find(([, words]) => words.test(text ?? ""))?.[0] ?? null;
 
@@ -74,9 +83,9 @@ function random(text) {
 export function tiles({ name = "", category = null, profession = "", count = 16, columns = 4, letter = true }) {
   const next = random(`${name.trim().toLowerCase()}|${category}`);
   const shuffled = (list) => list.map((v) => [next(), v]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-  const set = category === "health" && /dent|orthodon/i.test(profession) ? SETS.dental : category ? SETS[category] : Object.values(SETS).flatMap((s) => s.slice(0, 2));
+  const own = category === "health" && Object.keys(CARE).find((k) => CARE[k].test(profession));
+  const set = own ? SETS[own] : category ? SETS[category] : Object.values(SETS).flatMap((s) => s.slice(0, 2));
   let bag = [], plain = [];
-  const dentist = set === SETS.dental;
   const initial = letter ? name.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() : null;
   const letterAt = initial ? 1 + Math.floor(next() * Math.min(count - 1, 6)) : -1;
   const colours = [];
@@ -88,7 +97,7 @@ export function tiles({ name = "", category = null, profession = "", count = 16,
     // Only one letter or digit from the name is ever used, so this stays safe as markup.
     if (i === letterAt) art = `<text x="50" y="54" class="F L">${initial}</text>`;
     else if (i > 0 && next() < 0.24) { if (!plain.length) plain = shuffled(PLAIN); art = plain.pop(); turn = Math.floor(next() * 4) * 90; }
-    else { if (!bag.length) bag = shuffled(set); art = dentist && i === 0 ? tooth : bag.pop(); }
+    else { if (!bag.length) bag = shuffled(set); art = own && i === 0 ? set[0] : bag.pop(); }
     return `<svg class="tile k${k}" viewBox="0 0 100 100" aria-hidden="true">${turn ? `<g transform="rotate(${turn} 50 50)">${art}</g>` : art}</svg>`;
   });
 }

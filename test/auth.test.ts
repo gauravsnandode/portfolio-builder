@@ -51,7 +51,7 @@ async function signIn(claims: Record<string, unknown>, tamper = (q: string) => q
 }
 
 test("without a session only published sites, health and sign-in are open", async () => {
-  store.publish({ id: "x", profile: { displayName: "Asha" }, slug: null } as any, "<h1>Public</h1>");
+  store.publish({ id: "x", profile: { displayName: "Asha" }, slug: null } as any, () => "<h1>Public</h1>");
   const status = async (path: string, init?: RequestInit) => (await app.request(path, init)).status;
   assert.deepEqual(await Promise.all([status("/s/asha"), status("/health")]), [200, 200]);
   assert.deepEqual(await Promise.all([status("/api/config"), status("/api/projects/x/preview"), status("/s/../api/config"), status("/api/projects", { method: "POST", body: '{"name":"Asha"}' }), status("/api/config", { headers: { cookie: "session=9999999999999.a@coditas.com.forged" } })]), [401, 401, 401, 401, 401]);

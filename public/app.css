@@ -29,7 +29,9 @@ body:has(.editor) #who{background:var(--sun)}
 .sentence input{border:0;border-bottom:4px solid var(--ink);background:none;padding:.05rem .15rem;width:min(100%,10em);border-radius:0;color:var(--go)}
 .sentence input::placeholder{color:#6b5200;opacity:1}
 .sentence input:focus{outline:0;background:#fff;border-color:var(--go)}
-.sentence+.hint{margin-top:.8rem}
+.home .chips{margin:.9rem 0 .8rem}
+.home .chips button{background:#fff;padding:.4rem .95rem}
+.home .chips button:hover{background:var(--ink)}
 details{margin-top:.9rem}
 .home .row{margin-top:1.25rem}
 summary{cursor:pointer;font-weight:500}

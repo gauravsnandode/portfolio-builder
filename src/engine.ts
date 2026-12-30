@@ -36,9 +36,9 @@ Facts: use only what the notes state. Every service, credential, review, rating 
 A number is "whatsapp" only when a page says it is on WhatsApp. "booking" is a web address where customers book.
 Reviews: copy word for word; never tidy, translate or shorten. Choose ones that say something specific.
 suggestedServices: common services in this trade that the notes do NOT confirm. The owner picks from these; they are not published.
-Voice: write for this trade's customers. A dentist's patient wants calm and clarity; a gym client wants energy and proof; an accountant's client wants precision. Plain, specific, short sentences. The headline says who they help and how, in under 14 words, without the person's name. about: 1 to 3 short paragraphs, third person.
+Voice: write for this trade's customers. A patient of a doctor, dentist or physiotherapist wants calm and clarity; a gym client wants energy and proof; an accountant's client wants precision. Plain, specific, short sentences. The headline says who they help and how, in under 14 words, without the person's name. about: 1 to 3 short paragraphs, third person.
 No superlatives, guarantees, or promises of medical, financial or legal outcomes: many of these professions restrict advertising.
-servicesTitle and ctaLabel use the trade's own words, such as "Treatments" and "Book an appointment".
+servicesTitle and ctaLabel use the trade's own words, such as "Treatments" and "Book an appointment" for a clinic.
 If the notes hold little, write brief, general copy from the name, trade and place, and leave the lists empty.
 gaps: up to 5 friendly one-line suggestions to the owner about what to add, most useful first.`;
 
@@ -81,7 +81,7 @@ export function makeEngine(llm: Llm = makeLlm()): Engine {
         const identity = candidate
           ? `Confirmed by the owner as them:\n${JSON.stringify(candidate, null, 1)}`
           : "No search result was confirmed. Use only the owner's own links and pages those link to.";
-        const known = place ? `\n\nTheir Google Maps listing (already captured, no need to look up):\n${JSON.stringify(place, null, 1)}` : "";
+        const known = place ? `\n\nTheir Google Maps listing (already captured, no need to look up):\n${JSON.stringify({ ...place, photos: undefined }, null, 1)}` : "";
         const found = await llm.text({
           system: RESEARCH,
           prompt: `${describe(input)}\n\n${identity}${known}`,
@@ -91,7 +91,7 @@ export function makeEngine(llm: Llm = makeLlm()): Engine {
         notes = found.text;
         evidence = found.evidence;
         if (place) {
-          notes += `\n\nGoogle Maps listing (source ${place.mapsUrl}):\n${JSON.stringify(place, null, 1)}`;
+          notes += `\n\nGoogle Maps listing (source ${place.mapsUrl}):\n${JSON.stringify({ ...place, photos: undefined }, null, 1)}`;
           evidence.urls.add(place.mapsUrl);
         }
       }

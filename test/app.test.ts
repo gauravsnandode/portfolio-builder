@@ -79,3 +79,33 @@ test("tiles repeat for the same name, differ between names, and never carry type
   for (const name of ["<script>", "&<>\"'", ""]) assert.ok(!/script|<>|&/i.test(set(name)));
   assert.deepEqual(["gym trainer", "dentist", "CA", "home baker", "lawyer", "plumber", "astronaut", ""].map(guess), ["fitness", "health", "finance", "food", "legal", "trades", null, null]);
 });
+
+test("Google photos are looked up fresh, only for the project's own listing, and vanish quietly", async (t) => {
+  process.env.GOOGLE_MAPS_API_KEY = "test";
+  t.after(() => { delete process.env.GOOGLE_MAPS_API_KEY; });
+  const asked: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    asked.push(url);
+    return Response.json(url.includes("/media") ? { photoUri: "https://lh3.googleusercontent.com/p/one" } : { displayName: { text: "Smile" }, photos: [{ name: "places/abc/photos/1", authorAttributions: [{ displayName: "Smile" }] }] });
+  });
+  const store = new Store(":memory:");
+  const full = { ...profile, placeId: "abc", googlePhotos: [{ author: "Smile", authorUrl: "", show: true }], contacts: [{ type: "address" as const, value: "Baner, Pune", source: null, checked: true, show: true }] };
+  const p = { id: "x", status: "ready" as const, input: { name: "A", domain: "", place: "", links: [] }, steps: [], candidates: [], profile: full, error: null, slug: null };
+  store.save(p);
+  const app = createApp(store, { identify: async () => [], build: async () => full });
+  const put = await app.request("/api/projects/x/profile", { method: "PUT", body: JSON.stringify({ ...full, placeId: "someone-else" }) });
+  assert.equal(put.status, 200);
+  assert.equal(store.get("x")?.profile?.placeId, "abc");
+  const { url } = (await (await app.request("/api/projects/x/publish", { method: "POST", body: '{"consent":true}' })).json()) as { url: string };
+  const site = await (await app.request(url)).text();
+  assert.ok(site.includes(`src="${url}/photo/0"`) && site.includes("Photo: Smile, Google Maps") && site.includes("output=embed"));
+  const hit = await app.request(`${url}/photo/0`);
+  assert.equal(hit.headers.get("location"), "https://lh3.googleusercontent.com/p/one");
+  assert.equal(hit.headers.get("cache-control"), "no-store");
+  assert.equal((await app.request(`${url}/photo/1`)).headers.get("content-type"), "image/gif", "a missing photo is a clear pixel");
+  assert.equal((await app.request("/s/nobody/photo/0")).headers.get("content-type"), "image/gif");
+  assert.ok(asked.every((a) => a.includes("places/abc")));
+  assert.ok(!(await (await app.request("/api/projects/x/download")).text()).includes("photo/0"), "a download has no server to ask");
+  const old: any = { ...full }; delete old.placeId; delete old.googlePhotos; delete old.showMap;
+  assert.ok(renderSite(old, "photo/").includes("Find us"), "drafts saved before this still open");
+});

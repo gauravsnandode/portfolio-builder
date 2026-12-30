@@ -143,7 +143,7 @@ try {
   await say("Your website is live. Share the link with your customers.");
   await app.locator("#services").waitFor();
   await wait(1800);
-  for (const id of ["#services", "#reviews", "#contact"]) { await app.locator(id).evaluate((n) => n.scrollIntoView({ behavior: "smooth" })); await wait(1500); }
+  for (const id of ["#services", "#reviews", "#find", "#contact"]) { await app.locator(id).evaluate((n) => n.scrollIntoView({ behavior: "smooth" })); await wait(1500); }
   await card("Now try it with your name", "You can change or take down your website at any time");
   await say("Ready when you are");
   await quiet();

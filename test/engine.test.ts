@@ -150,3 +150,15 @@ test("a slow reply is left to finish and a silent one is given up on", async () 
   assert.deepEqual(both.map((c) => [c.id, c.function.arguments, c.extra_content.signature]), [["a", '{"query":"1"}', "a"], ["b", '{"query":"2"}', "b"]]);
   await assert.rejects(complete(server(false, openai.slice(0, 1)), params, 100), /cut off/);
 });
+
+test("only the business's own Google photos and its good reviews are shown", () => {
+  const by = (displayName: string) => ({ name: `places/abc/photos/${displayName}`, authorAttributions: [{ displayName, uri: "//maps.google.com/x" }] });
+  const review = (text: string, rating: number) => ({ rating, originalText: { text }, authorAttribution: { displayName: text } });
+  const place = toPlace({
+    id: "abc", displayName: { text: "Smile Clinic" }, googleMapsUri: "https://maps.google.com/?cid=1", photos: [by("A visitor"), by("smile clinic"), by("Smile Clinic"), by("Smile Clinic")],
+    reviews: [review("Bad day", 1), review("One", 5), review("Two", 4), review("Three", 5), review("Four", 5)],
+  });
+  const p = ground({ ...draft, reviews: [{ quote: "One", author: "x", sourceName: "Google", source: null }] }, evidence, place, []);
+  assert.deepEqual(p.googlePhotos, Array(2).fill(0).map((_, i) => ({ author: i ? "Smile Clinic" : "smile clinic", authorUrl: "https://maps.google.com/x", show: true })));
+  assert.deepEqual(p.reviews.map((r) => [r.quote, r.show]), [["Bad day", false], ["One", true], ["Two", true], ["Three", true], ["Four", false]]);
+});

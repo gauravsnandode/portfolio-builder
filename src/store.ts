@@ -43,12 +43,17 @@ export class Store {
   site(slug: string): string | null {
     return (this.db.prepare("SELECT html FROM sites WHERE slug = ?").get(slug)?.html as string) ?? null;
   }
+  /** The project behind a published address. */
+  published(slug: string): Project | null {
+    const row = this.db.prepare("SELECT project_id FROM sites WHERE slug = ?").get(slug);
+    return row ? this.get(row.project_id as string) : null;
+  }
   /** Publishes the page, keeping an existing address on re-publish. Returns the slug. */
-  publish(p: Project, page: string): string {
+  publish(p: Project, page: (slug: string) => string): string {
     const base = p.profile!.displayName.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "site";
     let slug = p.slug ?? base;
     for (let n = 2; !p.slug && this.site(slug) !== null; n++) slug = `${base}-${n}`;
-    this.db.prepare("INSERT INTO sites VALUES (?, ?, ?) ON CONFLICT(slug) DO UPDATE SET html = excluded.html").run(slug, p.id, page);
+    this.db.prepare("INSERT INTO sites VALUES (?, ?, ?) ON CONFLICT(slug) DO UPDATE SET html = excluded.html").run(slug, p.id, page(slug));
     return slug;
   }
   unpublish(id: string) { this.db.prepare("DELETE FROM sites WHERE project_id = ?").run(id); }

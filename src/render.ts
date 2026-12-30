@@ -30,7 +30,8 @@ export function accentColors(accent: string, paper: string) {
 const webUrl = (u: string | null | undefined) => (u && /^https?:\/\//i.test(u) ? u : null);
 const out = (href: string, body: unknown, cls = "") => html`<a class="${cls}" href="${href}" target="_blank" rel="noopener">${body}</a>`;
 
-export function renderSite(p: Profile): string {
+/** `photos` is where Google photos are served from. A downloaded page has no server behind it, so it goes without. */
+export function renderSite(p: Profile, photos = ""): string {
   const shown = <T extends { show: boolean }>(items: T[]) => items.filter((i) => i.show);
   const services = shown(p.services).filter((s) => s.name);
   const credentials = shown(p.credentials).filter((c) => c.text);
@@ -51,6 +52,14 @@ export function renderSite(p: Profile): string {
   const booking = webUrl(first("booking"));
   const whatsapp = first("whatsapp")?.replace(/\D/g, "").replace(/^0+/, "");
   const directions = webUrl(p.mapsUrl) ?? (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.displayName} ${address}`)}` : null);
+
+  // Older drafts were saved before these existed.
+  const google = photos ? (p.googlePhotos ?? []).map((g, n) => ({ ...g, src: `${photos}${n}` })).filter((g) => g.show) : [];
+  const heroGoogle = p.photo ? undefined : google.shift();
+  const hero = p.photo ?? heroGoogle?.src;
+  const credit = (g: { author: string; authorUrl: string }) => html`<p class="credit">Photo: ${webUrl(g.authorUrl) ? out(g.authorUrl, g.author) : g.author}, Google Maps</p>`;
+  // Only a confirmed listing is looked up by name. Otherwise the pin is the address alone.
+  const map = address && (p.showMap ?? true) ? `https://www.google.com/maps?q=${encodeURIComponent(p.placeId ? `${p.displayName}, ${address}` : address)}&z=15&output=embed` : null;
 
   const actions = [
     booking && { label: "Book", href: booking },
@@ -74,12 +83,13 @@ export function renderSite(p: Profile): string {
     services.length && ["services", p.servicesTitle],
     (about.length || credentials.length) && ["about", "About"],
     reviews.length && ["reviews", "Reviews"],
+    map && ["find", "Find us"],
     ["contact", "Contact"],
   ].filter((n) => Array.isArray(n)) as [string, string][];
 
   const art = { name: p.displayName, category: p.category, profession: p.profession };
   // A photo takes nine of the sixteen squares. Without one, a single motif takes four.
-  const patchwork = tiles({ ...art, count: p.photo ? 7 : 13 }).map(raw);
+  const patchwork = tiles({ ...art, count: hero ? 7 : 13 }).map(raw);
   const frieze = tiles({ ...art, name: `${p.displayName} frieze`, count: 14, columns: 14, letter: false }).map(raw);
   const corner = p.displayName.length % 4;
   const palette = PALETTES[p.category];
@@ -115,13 +125,13 @@ export function renderSite(p: Profile): string {
   <nav>${nav.map(([id, label]) => html`<a href="#${id}">${label}</a>`)}</nav>
 </header>
 <main id="top">
-  <section class="hero${p.photo ? " has-photo" : ""}"><div class="wrap">
+  <section class="hero${hero ? " has-photo" : ""}"><div class="wrap">
     <div class="pitch">
       ${p.profession && html`<p class="role">${p.profession}</p>`}
       <h1>${p.headline || p.displayName}</h1>
       ${main && html`<p class="actions">${link(main.href, p.ctaLabel, "button")}${actions[1] && link(actions[1].href, actions[1].label, "button quiet")}</p>`}
     </div>
-    <div class="patchwork corner${corner}">${p.photo && html`<img src="${p.photo}" alt="${p.displayName}">`}${patchwork}</div>
+    <div class="art"><div class="patchwork corner${corner}">${hero && html`<img src="${hero}" alt="${p.displayName}">`}${patchwork}</div>${heroGoogle && credit(heroGoogle)}</div>
   </div></section>
   ${glance.length > 0 && html`<div class="facts"><dl class="wrap">${glance}</dl></div>`}
 
@@ -142,6 +152,14 @@ export function renderSite(p: Profile): string {
     <h2>What people say</h2>
     ${lead && html`<figure class="lead"><blockquote>${lead.quote}</blockquote>${by(lead)}</figure>`}
     <div class="quotes">${others.map((r) => html`<figure><blockquote>${r.quote}</blockquote>${by(r)}</figure>`)}</div>
+  </div></section>`}
+
+  ${(map || google.length > 0) && html`<section id="find" class="find"><div class="wrap">
+    <h2>Find us</h2>
+    <div class="where">
+      ${map && html`<iframe src="${map}" title="Map showing ${address}" loading="lazy" allowfullscreen></iframe>`}
+      ${google.map((g) => html`<div><img src="${g.src}" alt="${p.displayName}" loading="lazy">${credit(g)}</div>`)}
+    </div>
   </div></section>`}
 
   <div class="frieze">${frieze}</div>
