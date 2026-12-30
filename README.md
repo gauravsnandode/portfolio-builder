@@ -52,6 +52,9 @@ The help video on the first screen is recorded from demo mode by `scripts/record
   that are credited to the business itself. Photos are looked up on Google at every view, because they may not be stored.
 - Google's rules also forbid storing reviews and ratings, yet a published page keeps a copy of them. That is acceptable
   only for a demo: load them live, the way photos are, before launching.
+- `SERPAPI_KEY` gives the same without a payment method (`src/serpapi.ts`), using about four of the 250 free monthly searches per website.
+  SerpApi is an unofficial copy of Google Maps, and pages keep direct photo addresses that Google may change. Use it for demos.
+- Owners can type in a review themselves. We cannot check those; the owner confirms each one is real before it shows.
 - The map is Google's free embed, placed by address. Visitors' browsers contact Google to load it.
 - Token use for every request is printed to the server log as `[llm] …`, and Tavily searches and page reads as `[tavily] …`.
 

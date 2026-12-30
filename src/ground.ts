@@ -92,7 +92,7 @@ export function ground(draft: Draft, evidence: Evidence, place: Place | null, ow
     mapsUrl: place?.mapsUrl || null,
     placeId: place?.id ?? null,
     showMap: true,
-    googlePhotos: (place?.photos ?? []).map((x) => ({ author: cut(x.author, 200), authorUrl: cut(x.authorUrl, 2000), show: true })),
+    googlePhotos: (place?.photos ?? []).map((x) => ({ author: cut(x.author, 200), authorUrl: cut(x.authorUrl, 2000), ...(x.url && { url: x.url }), show: true })),
     photo: null,
     gallery: [],
     gaps: draft.gaps.slice(0, 12).map((g) => cut(g, 300)),

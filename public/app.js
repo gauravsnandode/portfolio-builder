@@ -160,19 +160,19 @@ function edit(p) {
   function entry(item, fields, remove) {
     const box = el("div", { className: `entry${item.show ? "" : " off"}` },
       el("div", { className: "top" },
-        el("label", { className: "check" }, el("input", { type: "checkbox", checked: item.show, onchange: (e) => { item.show = e.target.checked; box.classList.toggle("off", !item.show); changed(); } }), "Show on website"),
+        el("label", { className: "check" }, el("input", { type: "checkbox", checked: item.show, onchange: (e) => { item.show = e.target.checked; box.classList.toggle("off", !item.show); changed(); } }), item.added ? "A real customer wrote this, word for word. Show it on my website." : "Show on website"),
         safe(item.source) && outLink(item.source, `Found on ${host(item.source)}`),
         remove && el("button", { className: "link", onclick: remove }, "Remove")),
       !item.checked && el("p", { className: "unsure" }, "We could not confirm this. Show it only if you know it is right."), fields);
     return box;
   }
   /** A list section that redraws itself when items are added or removed. */
-  function list(title, items, fields, { add, blank, intro, extra } = {}) {
+  function list(title, items, fields, { add, blank, intro, extra, max = 16 } = {}) {
     const section = el("section");
     const draw = () => section.replaceChildren(el("h2", {}, title), ...(intro ? [el("p", { className: "hint" }, intro)] : []),
       ...items.map((it) => entry(it, fields(it), () => { items.splice(items.indexOf(it), 1); draw(); changed(); })),
       ...(extra ? extra(draw) : []),
-      ...(add ? [el("button", { className: "link", onclick: () => { items.push({ ...blank, show: true, checked: true, source: null }); draw(); section.querySelector(".entry:last-of-type .field input")?.focus(); } }, add)] : []));
+      ...(add && items.length < max ? [el("button", { className: "link", onclick: () => { items.push({ show: true, checked: true, source: null, ...blank }); draw(); [...section.querySelectorAll(".entry")].at(-1).querySelector(".field input, .field textarea")?.focus(); } }, add)] : []));
     draw();
     return section;
   }
@@ -218,7 +218,8 @@ function edit(p) {
       } }, `+ ${s}`)))] : [],
     }),
     list("Qualifications and experience", d.credentials, (c) => input("Text", c, "text"), { add: "Add another", blank: { text: "" } }),
-    d.reviews.length > 0 && list("Reviews", d.reviews, (r) => el("div", {}, el("p", { className: "field" }, `“${r.quote}”`), el("p", { className: "hint" }, `${r.author}, ${r.sourceName}`)), { intro: "These are your customers' own words, so they can be hidden but not edited." }),
+    list("Reviews", d.reviews, (r) => r.added ? [input("What they wrote", r, "quote", { long: true, max: 3000 }), input("Customer's name", r, "author", { max: 120 }), input("Where they wrote it", r, "sourceName", { max: 80 })] : el("div", {}, el("p", { className: "field" }, `“${r.quote}”`), el("p", { className: "hint" }, `${r.author}, ${r.sourceName}`)), { add: "Add a review", blank: { quote: "", author: "", sourceName: "Google Maps", added: true, show: false },
+      intro: d.reviews.some((r) => !r.added) ? "Reviews we found are your customers' own words, so they can be hidden but not edited." : "Copy a good review from your Google Maps page, or anywhere else customers write about you." }),
     d.rating && el("section", {}, el("h2", {}, "Rating"), entry(d.rating, el("p", { className: "field" }, `${d.rating.value} out of 5${d.rating.count ? `, ${d.rating.count} reviews` : ""} (${d.rating.sourceName})`))),
     list("Contact", d.contacts, (c) => [
       el("label", { className: "field" }, el("span", {}, "Type"), el("select", { onchange: (e) => { c.type = e.target.value; changed(); } }, Object.entries(CONTACTS).map(([k, v]) => el("option", { value: k, selected: c.type === k }, v)))),
@@ -244,7 +245,7 @@ function edit(p) {
     const tick = (label, on, set) => el("label", { className: "check field" }, el("input", { type: "checkbox", checked: on, onchange: (e) => { set(e.target.checked); changed(); } }), label);
     return el("section", {}, el("h2", {}, "Google Maps"),
       tick("Show a map of your address", d.showMap ?? true, (v) => { d.showMap = v; }),
-      (d.googlePhotos ?? []).length ? el("div", { className: "thumbs" }, d.googlePhotos.map((g, n) => el("div", {}, el("img", { src: `/api/projects/${p.id}/photo/${n}`, alt: `Your Google Maps photo ${n + 1}` }), tick("Show", g.show, (v) => { g.show = v; }))))
+      (d.googlePhotos ?? []).length ? el("div", { className: "thumbs" }, d.googlePhotos.map((g, n) => el("div", {}, el("img", { src: g.url ?? `/api/projects/${p.id}/photo/${n}`, alt: `Your Google Maps photo ${n + 1}` }), tick("Show", g.show, (v) => { g.show = v; }))))
         : el("p", { className: "hint field" }, "Photos you have added to your Google Maps listing appear here when we can find them."));
   }
 

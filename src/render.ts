@@ -54,7 +54,7 @@ export function renderSite(p: Profile, photos = ""): string {
   const directions = webUrl(p.mapsUrl) ?? (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.displayName} ${address}`)}` : null);
 
   // Older drafts were saved before these existed.
-  const google = photos ? (p.googlePhotos ?? []).map((g, n) => ({ ...g, src: `${photos}${n}` })).filter((g) => g.show) : [];
+  const google = (p.googlePhotos ?? []).map((g, n) => ({ ...g, src: g.url ?? (photos && `${photos}${n}`) })).filter((g) => g.show && g.src);
   const heroGoogle = p.photo ? undefined : google.shift();
   const hero = p.photo ?? heroGoogle?.src;
   const credit = (g: { author: string; authorUrl: string }) => html`<p class="credit">Photo: ${webUrl(g.authorUrl) ? out(g.authorUrl, g.author) : g.author}, Google Maps</p>`;
@@ -93,7 +93,7 @@ export function renderSite(p: Profile, photos = ""): string {
   const frieze = tiles({ ...art, name: `${p.displayName} frieze`, count: 14, columns: 14, letter: false }).map(raw);
   const corner = p.displayName.length % 4;
   const palette = PALETTES[p.category];
-  const by = (r: (typeof reviews)[number]) => html`<figcaption>${r.author}${r.sourceName && html`, on ${webUrl(r.source) ? out(r.source!, r.sourceName) : r.sourceName}`}</figcaption>`;
+  const by = (r: (typeof reviews)[number]) => html`<figcaption>${r.author || "A customer"}${r.sourceName && html`, on ${webUrl(r.source) ? out(r.source!, r.sourceName) : r.sourceName}`}</figcaption>`;
 
   const paper = PAPER[p.look];
   const color = accentColors(p.accent, paper);

@@ -26,8 +26,12 @@ const ATTEMPTS = 8;
 /** Busy, broken or silent: worth trying again. Anything else is a real error. */
 const isTemporary = (e: unknown) => e instanceof OpenAI.APIConnectionError || (e instanceof OpenAI.APIError && (e.status === 429 || (e.status ?? 0) >= 500));
 
+/** Free plans say when to come back, e.g. "Please retry in 22.6s". */
+const askedWait = (e: unknown) => Math.min(60_000, Number((e as Error).message.match(/retry in ([\d.]+)s/i)?.[1] ?? 0) * 1000);
+
 /** Tries each model in turn, so one overloaded model does not hold everything up. */
 export async function withBackups<T>(models: string[], call: (model: string) => Promise<T>, pause = (ms: number) => new Promise((r) => setTimeout(r, ms))): Promise<T> {
+  let soonest = Infinity;
   for (let attempt = 1; ; attempt++) {
     const model = models[(attempt - 1) % models.length]!;
     try {
@@ -35,8 +39,9 @@ export async function withBackups<T>(models: string[], call: (model: string) => 
     } catch (e) {
       if (!isTemporary(e) || attempt >= ATTEMPTS) throw e;
       console.warn(`[llm] ${model}: ${(e as Error).message.slice(0, 80)} (attempt ${attempt} of ${ATTEMPTS})`);
-      // Wait only after every model has had a turn: 1s, 2s, 4s…
-      if (attempt % models.length === 0) await pause(1000 * 2 ** Math.min(4, attempt / models.length - 1));
+      soonest = Math.min(soonest, askedWait(e));
+      // Wait only after every model has had a turn: 1s, 2s, 4s… or until the first one says it is free.
+      if (attempt % models.length === 0) { await pause(Math.max(soonest, 1000 * 2 ** Math.min(4, attempt / models.length - 1))); soonest = Infinity; }
     }
   }
 }

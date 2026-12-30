@@ -67,7 +67,7 @@ export const Profile = z.object({
   services: z.array(z.object({ name: s(120), description: s(500), ...item })).max(24),
   suggestedServices: z.array(s(120)).max(12),
   credentials: z.array(z.object({ text: s(300), ...item })).max(24),
-  reviews: z.array(z.object({ quote: s(3000), author: s(120), sourceName: s(80), ...item })).max(16),
+  reviews: z.array(z.object({ quote: s(3000), author: s(120), sourceName: s(80), /** Typed in by the owner, so it stays editable. */ added: z.boolean().optional(), ...item })).max(16),
   rating: z.object({ value: z.number().min(0).max(10), count: z.number().nullable(), sourceName: s(80), ...item }).nullable(),
   contacts: z.array(z.object({ type: z.enum(CONTACT_TYPES), value: s(400), ...item })).max(16),
   hours: z.object({ rows: z.array(z.object({ days: s(60), time: s(120) })).max(14), ...item }),
@@ -76,7 +76,7 @@ export const Profile = z.object({
   /** Google's id for the business. Its photos are loaded from Google on each view, never stored. */
   placeId: s(300).nullable().default(null),
   showMap: z.boolean().default(true),
-  googlePhotos: z.array(z.object({ author: s(200), authorUrl: s(2000), show: z.boolean() })).max(2).default([]),
+  googlePhotos: z.array(z.object({ author: s(200), authorUrl: s(2000), url: s(2000).regex(/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//).optional(), show: z.boolean() })).max(2).default([]),
   photo: image.nullable(),
   gallery: z.array(image).max(6),
   gaps: z.array(s(300)).max(12),

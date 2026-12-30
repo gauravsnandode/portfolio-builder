@@ -4,8 +4,8 @@ import OpenAI from "openai";
 import { makeEngine } from "../src/engine.ts";
 import { ground } from "../src/ground.ts";
 import { complete, makeLlm, type Send, withBackups } from "../src/llm.ts";
-import { toPlace } from "../src/places.ts";
-import type { Draft } from "../src/schema.ts";
+import { getPlace, toPlace } from "../src/places.ts";
+import { type Draft, Profile } from "../src/schema.ts";
 import { TavilyAccountError, type Web } from "../src/tavily.ts";
 
 const draft: Draft = {
@@ -161,4 +161,34 @@ test("only the business's own Google photos and its good reviews are shown", () 
   const p = ground({ ...draft, reviews: [{ quote: "One", author: "x", sourceName: "Google", source: null }] }, evidence, place, []);
   assert.deepEqual(p.googlePhotos, Array(2).fill(0).map((_, i) => ({ author: i ? "Smile Clinic" : "smile clinic", authorUrl: "https://maps.google.com/x", show: true })));
   assert.deepEqual(p.reviews.map((r) => [r.quote, r.show]), [["Bad day", false], ["One", true], ["Two", true], ["Three", true], ["Four", false]]);
+});
+
+test("a listing read through SerpApi: week order, original words, owner's still photos only, key kept out of errors", async (t) => {
+  process.env.SERPAPI_KEY = "secret-key";
+  t.after(() => { delete process.env.SERPAPI_KEY; });
+  t.mock.method(console, "error", () => {});
+  const img = (n: string, more = {}) => ({ image: `https://lh3.googleusercontent.com/gps/${n}=w5072-h3804-k-no`, ...more });
+  let broken = false;
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    const q = new URL(url).searchParams;
+    if (broken) return Response.json({ error: "Your account has run out of searches." }, { status: 429 });
+    if (q.get("engine") === "google_maps_reviews") return Response.json({ reviews: [{ rating: 5, snippet: "Good", extracted_snippet: { original: "Accha", translated: "Good" }, user: { name: "K" }, link: "https://www.google.com/r" }, { rating: 5 }] });
+    if (q.get("engine") === "google_maps_photos") { assert.equal(q.get("category_id"), "CgIgARICEAE"); return Response.json({ photos: [img("v", { video: "x" }), img("a"), { image: "https://evil.example/x" }, img("b"), img("c")] }); }
+    return Response.json({ place_results: { title: "Smile", place_id: "abc", data_id: "0x1", type: ["Dentist"], rating: 4.8, reviews: 12, hours: [{ wednesday: "9 to 5" }, { monday: "Closed" }] } });
+  });
+  const place = (await getPlace("abc"))!;
+  assert.deepEqual(place.hours, [{ days: "Monday", time: "Closed" }, { days: "Wednesday", time: "9 to 5" }]);
+  assert.deepEqual(place.reviews, [{ quote: "Accha", author: "K", url: "https://www.google.com/r", stars: 5 }]);
+  assert.deepEqual(place.photos.map((x) => x.url), ["https://lh3.googleusercontent.com/gps/a=w1200", "https://lh3.googleusercontent.com/gps/b=w1200"]);
+  assert.equal(Profile.safeParse(ground(draft, evidence, place, [])).success, true);
+  broken = true;
+  await assert.rejects(getPlace("abc"), (e: Error) => /run out/.test(e.message) && !e.message.includes("secret-key"));
+});
+
+test("a wait the service asks for is respected, using whichever model is free first", async () => {
+  const limit = (s: number) => new OpenAI.RateLimitError(429, undefined, `Quota exceeded. Please retry in ${s}s.`, new Headers());
+  const waits: number[] = [];
+  let n = 0;
+  await withBackups(["a", "b"], async (m) => { if (++n < 3) throw limit(m === "a" ? 50 : 22.5); return "ok"; }, async (ms) => { waits.push(ms); });
+  assert.deepEqual(waits, [22_500]);
 });

@@ -1,4 +1,9 @@
-/** Google Places API (New). Optional: without a key the engine relies on web search alone. */
+import * as serp from "./serpapi.ts";
+
+/**
+ * The business's Google Maps listing. Optional: without a key the engine relies on web search alone.
+ * GOOGLE_MAPS_API_KEY uses Google's own Places API (New); otherwise SERPAPI_KEY reads the listing through SerpApi.
+ */
 export interface Place {
   id: string;
   name: string;
@@ -14,7 +19,8 @@ export interface Place {
   /** Photos the business itself put on its listing. */
   photos: OwnerPhoto[];
 }
-export interface OwnerPhoto { name: string; author: string; authorUrl: string }
+/** `name` finds a fresh copy through Google's API. `url` is a direct address, which is what SerpApi gives. */
+export interface OwnerPhoto { name: string; author: string; authorUrl: string; url?: string }
 
 const BASE = ["id", "displayName", "formattedAddress", "googleMapsUri", "primaryTypeDisplayName"];
 const DETAIL = [...BASE, "internationalPhoneNumber", "websiteUri", "rating", "userRatingCount", "regularOpeningHours", "reviews", "photos"];
@@ -70,13 +76,13 @@ export function toPlace(p: any): Place {
 const enabled = () => Boolean(process.env.GOOGLE_MAPS_API_KEY);
 
 export async function searchPlaces(query: string): Promise<Place[]> {
-  if (!enabled()) return [];
+  if (!enabled()) return serp.enabled() ? serp.searchPlaces(query) : [];
   const r = await call("places:searchText", BASE.map((f) => `places.${f}`).join(","), { textQuery: query, pageSize: 5 });
   return (r.places ?? []).map(toPlace);
 }
 
 export async function getPlace(id: string): Promise<Place | null> {
-  if (!enabled()) return null;
+  if (!enabled()) return serp.enabled() ? serp.getPlace(id) : null;
   return toPlace(await call(`places/${encodeURIComponent(id)}`, DETAIL.join(",")));
 }
 
